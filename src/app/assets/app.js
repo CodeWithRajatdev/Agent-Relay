@@ -753,6 +753,7 @@
     try {
       const res = await apiCall('/api/handoff', {});
       showToast(`Baton Ready! Synced ${res.synced} source(s) in ${res.elapsed_seconds}s.`);
+      burstConfetti();
       await loadState(false);
     } catch (err) {
       showToast(`Sync failed: ${err.message}`);
@@ -895,6 +896,7 @@
             await apiCall('/api/correct', { memory_id: id, updated_text: updated });
             state.editingId = null;
             showToast(`Corrected memory #${id}`);
+            burstConfetti();
             await loadState(false);
           } catch (err) {
             showToast(`Correct failed: ${err.message}`);
@@ -1101,9 +1103,79 @@
     });
   }
 
+  // ---------- NEO-BRUTALIST FX: CONFETTI BURST & MAGNETIC BUTTONS ----------
+  function burstConfetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const colors = ['#FFD93D', '#FF6B9D', '#6BCB77', '#4D96FF', '#FFFFFF'];
+    const particles = Array.from({ length: 48 }, () => ({
+      x: canvas.width * (0.25 + Math.random() * 0.5),
+      y: canvas.height * 0.35,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -6 - Math.random() * 10,
+      size: 8 + Math.random() * 8,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 1,
+    }));
+    let frame = 0;
+    function tick() {
+      frame += 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = 0;
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.38;
+        p.rot += p.vrot;
+        p.life -= 0.015;
+        if (p.life <= 0) continue;
+        alive += 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.strokeRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+      }
+      if (alive > 0 && frame < 110) {
+        requestAnimationFrame(tick);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function initMagneticButtons() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    $$('.btn-lg, .sticker').forEach((el) => {
+      el.addEventListener('mousemove', (e) => {
+        const rect = el.getBoundingClientRect();
+        const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 7;
+        const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 5;
+        el.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      });
+      el.addEventListener('mouseleave', () => {
+        el.style.transform = '';
+      });
+    });
+  }
+
   // ---------- BOOT ----------
   document.addEventListener('DOMContentLoaded', () => {
     initMotion();
+    initMagneticButtons();
     initTabs();
     initFormsAndButtons();
     initModals();

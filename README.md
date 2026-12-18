@@ -33,8 +33,11 @@
 
 ### Built with Geniffy (MCP Connection Proof)
 
-> Add your screenshot or short clip of VS Code and Antigravity IDE connected to the Geniffy MCP server here before final submission:
-> `![MCP Connected](docs/mcp-proof.png)`
+VS Code (`Copilot · ps05-agent-relay`) and Antigravity IDE are both connected directly to the Geniffy MCP server sharing space `team_relay`:
+
+![Geniffy MCP Connected in VS Code](docs/mcp-proof.jpg)
+
+![Geniffy MCP Configured in Antigravity IDE](docs/mcp-proof-antigravity.png)
 
 ## The problem
 
@@ -47,7 +50,7 @@ Coding agents across IDEs (VS Code, Antigravity, Claude Code, Cursor, Codex, Ope
 1. **Shared Agent Protocol ([AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md)):** Enforces `briefing()` at session start, `DEAD END` search before any edit, `correct()` for outdated fixes, and structured `HANDOFF | DONE | NEXT | BROKEN` notes at session end.
 2. **Automatic Dead-End & Telemetry Hook ([conftest.py](conftest.py)):** Automatically captures deduplicated `pytest` failures into Geniffy (`[RELAY_EVENT:DEAD_END]`), queues `source_id`s for indexing, and records real run cycles and wall-clock time in `.relay_metrics.json`.
 3. **Sync Readiness Gate & Reset CLI ([relay.py](relay.py)):** `python relay.py handoff` waits for `mem.sources.wait(source_id)` before Agent B starts, and `python relay.py reset` restores the demo sandbox.
-4. **Agent Relay Control Plane ([src/server/app.py](src/server/app.py) + [src/app/index.html](src/app/index.html)):** A dark FastAPI + Tailwind/Alpine dashboard showing the cross-agent baton state, live briefing, dead ends, ground-truth metrics, `ask()` Project Brain Q&A, `correct()` memory updates, and `forget_space()` wipe controls.
+4. **Agent Relay Control Plane ([src/server/app.py](src/server/app.py) + [src/app/index.html](src/app/index.html)):** A Neo-Brutalist FastAPI + Vanilla JS + local GSAP 3.15.1 dashboard showing the cross-agent baton state, live briefing, dead-end registry, ground-truth metrics, `ask()` Project Brain Q&A, inline `correct()` / `delete()` memory hygiene, `⌘K` command palette, and guarded `forget_space()` wipe controls.
 
 ## How Geniffy is used
 
@@ -73,7 +76,7 @@ Coding agents across IDEs (VS Code, Antigravity, Claude Code, Cursor, Codex, Ope
 1. **Agent A (VS Code)** edits [sandbox_app/ledger.py](sandbox_app/ledger.py) and runs `pytest`. [conftest.py](conftest.py) automatically logs failed runs as `DEAD END`s to Geniffy (`team_relay`) via [src/memory/memory.py](src/memory/memory.py) and queues `source_id`s in `.relay_sync.json`.
 2. **Sync Gate:** `python relay.py handoff` (or the **Sync Now** button in the Control Plane) calls `mem.sources.wait(source_id)` until Geniffy finishes indexing.
 3. **Agent B (Antigravity IDE)** starts fresh, calls `briefing()` + `search("DEAD END")` over Geniffy MCP, skips the failed approaches, and passes all tests in [sandbox_app/test_ledger.py](sandbox_app/test_ledger.py).
-4. **Control Plane:** [src/server/app.py](src/server/app.py) serves [src/app/index.html](src/app/index.html), keeping `GENIFFY_API_KEY` strictly server-side.
+4. **Control Plane:** [src/server/app.py](src/server/app.py) serves [src/app/index.html](src/app/index.html) along with `/assets/` ([styles.css](src/app/assets/styles.css), [app.js](src/app/assets/app.js), and local GSAP 3.15.1 plugins), keeping `GENIFFY_API_KEY` strictly server-side.
 
 ## Project structure
 
@@ -89,6 +92,8 @@ Coding agents across IDEs (VS Code, Antigravity, Claude Code, Cursor, Codex, Ope
 ├── relay.py                   # CLI for handoff sync (sources.wait) & demo reset
 ├── docs/
 │   ├── architecture.png       # system flow diagram
+│   ├── mcp-proof.jpg          # VS Code + Geniffy MCP connection proof
+│   ├── mcp-proof-antigravity.png # Antigravity IDE + Geniffy MCP config proof
 │   └── slides.pdf             # Buildathon 7-slide deck (PDF)
 ├── sandbox_app/               # 3-file Order & Webhook Ledger demo target
 │   ├── partner_gateway.py     # external gateway contract (integer paise + idempotency v2)
@@ -98,16 +103,20 @@ Coding agents across IDEs (VS Code, Antigravity, Claude Code, Cursor, Codex, Ope
     ├── memory/
     │   └── memory.py          # the ONLY module that talks to Geniffy
     ├── app/
-    │   └── index.html         # dark Control Plane UI (Tailwind + Alpine.js)
+    │   ├── index.html         # Neo-Brutalist Control Plane UI
+    │   └── assets/
+    │       ├── styles.css     # Neo-Brutalist design system & responsive layout
+    │       ├── app.js         # live FastAPI bindings, ⌘K palette & GSAP motion
+    │       └── gsap/          # local GSAP 3.15.1 + ScrollTrigger/SplitText/DrawSVG/ScrambleText/CustomEase/Flip
     └── server/
-        └── app.py             # FastAPI backend routes (/api/state, /api/handoff, /api/ask, /api/correct, /api/forget-space)
+        └── app.py             # FastAPI backend routes (/api/state, /api/handoff, /api/ask, /api/dead-end, /api/correct, /api/forget-memory, /api/forget-space)
 ```
 
 ## Run it locally
 
 ```bash
-git clone <repo-url>
-cd ps05-agent-relay
+git clone https://github.com/CodeWithRajatdev/Agent-Relay.git
+cd Agent-Relay
 python -m venv .venv
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
@@ -142,7 +151,7 @@ Never commit `.env`. Keep `GENIFFY_API_KEY` in server code or local terminal env
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | HTML + Tailwind CSS + Alpine.js |
+| Frontend | HTML + Neo-Brutalist CSS + Vanilla JS + local GSAP 3.15.1 |
 | Backend | Python + FastAPI + Uvicorn |
 | Test Hook & CLI | Pytest (`conftest.py`) + `relay.py` |
 | AI Agents | VS Code (Agent A) + Antigravity IDE (Agent B) via Geniffy MCP |
@@ -150,9 +159,11 @@ Never commit `.env`. Keep `GENIFFY_API_KEY` in server code or local terminal env
 
 ## Team
 
+**Team:** AmongUs
+
 | Name | Role | GitHub |
 | --- | --- | --- |
-| `<Your Name>` | Builder | `<@your-github>` |
+| Rajat Chakraborty | Solo Builder | [@CodeWithRajatdev](https://github.com/CodeWithRajatdev) |
 
 ## Submission checklist
 

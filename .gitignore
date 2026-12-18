@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 .relay_sync.json
 .relay_metrics.json
+~$*

@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGENT RELAY — Shared Memory for AI Coding Agents</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#f4f5ee',
+            creamDark: '#e9ece0',
+            forest: '#18392b',
+            forestDeep: '#112a20',
+            obsidian: '#0d1914',
+            obsidianCard: '#12241c',
+            lime: '#d3e669',
+            limeBright: '#dff274',
+            emerald: '#22a559',
+            coral: '#e64e36',
+            ink: '#13261d',
+            inkMuted: '#465a4f',
+          },
+          fontFamily: {
+            display: ['Oswald', 'Impact', 'Arial Narrow', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --cream: #f4f5ee;
+      --forest: #18392b;
+      --obsidian: #0d1914;
+      --lime: #d3e669;
+      --emerald: #22a559;
+      --coral: #e64e36;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    html { background-color: var(--cream); }
+
+    body {
+      background-color: var(--cream);
+      color: #13261d;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Architectural Blueprint Grid + Crosshair Intersections */
+    .arch-grid-light {
+      background-color: #f4f5ee;
+      background-image:
+        linear-gradient(to right, rgba(24, 57, 43, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 57, 43, 0.065) 1px, transparent 1px);
+      background-size: 96px 96px;
+    }
+
+    .arch-grid-dark {
+      background-color: #0d1914;
+      background-image:
+        linear-gradient(to right, rgba(211, 230, 105, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(211, 230, 105, 0.065) 1px, transparent 1px);
+      background-size: 96px 96px;
+    }
+
+    .arch-grid-forest {
+      background-color: #18392b;
+      background-image:
+        linear-gradient(to right, rgba(211, 230, 105, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(211, 230, 105, 0.07) 1px, transparent 1px);
+      background-size: 96px 96px;
+    }
+
+    .font-display-tight {
+      font-family: 'Oswald', Impact, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: -0.025em;
+      line-height: 0.9;
+    }
+
+    /* Masked kinetic typography lines */
+    .line-mask {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 0.04em;
+    }
+    .line-inner {
+      display: block;
+      will-change: transform, opacity;
+    }
+
+    /* Double-bezel container craft */
+    .bezel-outer {
+      padding: 6px;
+      border-radius: 20px;
+      background: rgba(24, 57, 43, 0.05);
+      border: 1px solid rgba(24, 57, 43, 0.12);
+    }
+    .bezel-inner {
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1px solid rgba(24, 57, 43, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 32px -16px rgba(13, 25, 20, 0.12);
+    }
+    .bezel-dark-outer {
+      padding: 6px;
+      border-radius: 20px;
+      background: rgba(211, 230, 105, 0.05);
+      border: 1px solid rgba(211, 230, 105, 0.16);
+    }
+    .bezel-dark-inner {
+      border-radius: 14px;
+      background: #0d1914;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(211, 230, 105, 0.12);
+    }
+
+    /* Tactile micro-interactions (emil-design-eng) */
+    .tactile-btn {
+      transition: transform 150ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Button-in-button arrow icon */
+    .btn-arrow-chip {
+      transition: transform 220ms var(--ease-out);
+    }
+    .group:hover .btn-arrow-chip {
+      transform: translate(2px, -2px);
+    }
+
+    /* Scroll-velocity skewable gallery cards */
+    .vel-card {
+      will-change: transform;
+      transform-origin: center center;
+    }
+
+    /* Halftone artwork frame */
+    .halftone-frame {
+      position: relative;
+      overflow: hidden;
+    }
+    .halftone-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(211, 230, 105, 0.24) 1px, transparent 1px);
+      background-size: 5px 5px;
+      mix-blend-mode: screen;
+      opacity: 0.5;
+    }
+
+    /* Right-edge vertical scroll progress track (haoqi.design style) */
+    #scroll-rail {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 112px;
+      border-radius: 99px;
+      background: rgba(24, 57, 43, 0.18);
+      z-index: 45;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #scroll-thumb {
+      width: 100%;
+      height: 28%;
+      border-radius: 99px;
+      background: #d3e669;
+      box-shadow: 0 0 8px rgba(211, 230, 105, 0.8);
+      transform: translateY(0%);
+      will-change: transform;
+    }
+
+    /* Precision Lime Cursor Square (pointer:fine only) */
+    #precision-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 10px;
+      height: 10px;
+      background: #d3e669;
+      border: 1px solid #0d1914;
+      pointer-events: none;
+      z-index: 9990;
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      transition: width 180ms var(--ease-out), height 180ms var(--ease-out), opacity 200ms var(--ease-out), border-radius 180ms var(--ease-out);
+      mix-blend-mode: difference;
+    }
+    #precision-cursor.is-hover {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+    @media (hover: none), (pointer: coarse) {
+      #precision-cursor { display: none !important; }
+    }
+
+    /* Subtle fixed film grain */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9980;
+      opacity: 0.16;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f4f5ee; }
+    ::-webkit-scrollbar-thumb { background: rgba(24, 57, 43, 0.35); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #18392b; }
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      #precision-cursor, .grain-overlay { display: none !important; }
+      .line-inner { transform: none !important; opacity: 1 !important; }
+    }
+  </style>
+</head>
+<body class="selection:bg-lime selection:text-obsidian">
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div id="precision-cursor" aria-hidden="true"></div>
+
+  <!-- RIGHT-EDGE SCROLL PROGRESS RAIL -->
+  <div id="scroll-rail" aria-hidden="true">
+    <div id="scroll-thumb"></div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MINIMAL FIXED TOP HUD BAR (Uncluttered, High Contrast)     -->
+  <!-- ========================================================= -->
+  <header id="top-hud" class="fixed top-0 inset-x-0 z-40 transition-colors duration-300 bg-cream/80 backdrop-blur-md border-b border-forest/10">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10 h-16 flex items-center justify-between">
+      <a href="#hero" class="flex items-center gap-3 group" data-magnetic>
+        <span class="w-2.5 h-2.5 bg-forest group-hover:bg-lime transition-colors"></span>
+        <span class="font-mono text-xs font-semibold tracking-[0.18em] uppercase text-forest">AGENT.RELAY</span>
+        <span class="hidden sm:inline font-mono text-[10px] text-inkMuted uppercase space-name">team_relay</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-8 font-mono text-[11px] uppercase tracking-[0.16em] text-inkMuted">
+        <a href="#graph-section" class="hover:text-forest transition-colors">Graph</a>
+        <a href="#modules" class="hover:text-forest transition-colors">Modules</a>
+        <a href="#control-plane" class="hover:text-forest transition-colors">Control Plane</a>
+        <a href="#trust" class="hover:text-forest transition-colors">Guardrails</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <button id="open-cmd-btn" type="button" class="tactile-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-forest/15 hover:border-forest/40 bg-white/70 font-mono text-[11px] text-forest">
+          <span class="hidden sm:inline">CMD</span>
+          <kbd class="text-[10px] text-inkMuted">⌘K</kbd>
+        </button>
+        <button id="hud-sync-btn" type="button" class="tactile-btn inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md bg-forest hover:bg-forestDeep text-cream font-mono text-[11px] uppercase tracking-wider disabled:opacity-50">
+          <span id="hud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-lime"></span>
+          <span id="hud-sync-label">Baton Ready</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- FIXED BOTTOM HUD BAR (Clock · Cursor XY · Live Status)     -->
+  <!-- ========================================================= -->
+  <div class="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-6 sm:px-10 py-3.5 flex items-center justify-between font-mono text-[10px] tracking-[0.16em] uppercase text-inkMuted/80 mix-blend-normal">
+    <div class="bg-cream/85 backdrop-blur-sm border border-forest/10 px-2.5 py-1 rounded flex items-center gap-2">
+      <span id="hud-live-dot" class="w-1.5 h-1.5 rounded-full bg-emerald"></span>
+      <span id="hud-clock">PS-05 · LIVE</span>
+    </div>
+    <div id="hud-coords" class="hidden sm:block bg-cream/85 backdrop-blur-sm border border-forest/10 px-2.5 py-1 rounded">
+      0000 X 0000 Y
+    </div>
+    <div class="bg-cream/85 backdrop-blur-sm border border-forest/10 px-2.5 py-1 rounded flex items-center gap-2">
+      <span id="hud-deadend-pill">0 DEAD-ENDS</span>
+    </div>
+  </div>
+
+  <main>
+    <!-- ========================================================= -->
+    <!-- SECTION 1: HERO (Calm, Spacious, Cursor-Reactive Matrix)   -->
+    <!-- ========================================================= -->
+    <section id="hero" class="arch-grid-light relative min-h-[100dvh] pt-28 pb-24 flex flex-col justify-between overflow-hidden border-b border-forest/12">
+      <!-- Interactive Dot-Matrix Cursor Field (haoqi.design inspired) -->
+      <canvas id="hero-matrix-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-80"></canvas>
+
+      <div class="max-w-7xl w-full mx-auto px-6 sm:px-10 relative z-10 flex-1 flex flex-col justify-between gap-16">
+        <!-- Top Editorial Display Stack (Left Aligned, Zero Badge Clutter) -->
+        <div class="pt-6 sm:pt-12 max-w-4xl">
+          <h1 class="font-display-tight text-[4rem] sm:text-[6.25rem] lg:text-[8.25rem] font-bold text-forest select-none" aria-label="Hand Off. Never Repeat. Agent Relay.">
+            <span class="line-mask"><span class="line-inner hero-line">HAND OFF.</span></span>
+            <span class="line-mask"><span class="line-inner hero-line">NEVER REPEAT.</span></span>
+            <span class="line-mask"><span class="line-inner hero-line text-obsidian">AGENT RELAY</span></span>
+          </h1>
+        </div>
+
+        <!-- Bottom Asymmetrical Split: Artwork Card Left + Thesis & Actions Right -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end pb-6">
+          <div class="lg:col-span-4 hidden sm:block hero-fade">
+            <div class="halftone-frame rounded-xl border border-forest/20 bg-obsidian shadow-xl max-w-[280px] overflow-hidden group">
+              <img
+                src="/assets/baton_hands.png"
+                alt="Relay baton handoff illustration"
+                class="w-full h-40 object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              />
+              <div class="px-3.5 py-2.5 bg-obsidian text-cream font-mono text-[10px] tracking-wider flex items-center justify-between">
+                <span class="text-lime">VS CODE ⇄ ANTIGRAVITY</span>
+                <span class="text-cream/60 space-name">team_relay</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 lg:pl-12 space-y-8 hero-fade">
+            <p class="text-xl sm:text-3xl text-ink leading-[1.35] font-normal max-w-2xl">
+              Shared memory for AI coding agents. Every verified fix, failed pytest hypothesis, and next step stays anchored in <span class="font-mono text-forest bg-lime/65 px-2 py-0.5 rounded text-[0.85em] space-name">team_relay</span>.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-4">
+              <a href="#control-plane" data-magnetic class="tactile-btn group inline-flex items-center gap-3 pl-6 pr-2.5 py-2.5 rounded-full bg-forest hover:bg-forestDeep text-cream font-mono text-xs uppercase tracking-wider shadow-lg">
+                <span>Open Control Plane</span>
+                <span class="w-8 h-8 rounded-full bg-lime text-obsidian flex items-center justify-center">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4 btn-arrow-chip"></i>
+                </span>
+              </a>
+
+              <button id="hero-pass-baton-btn" type="button" data-magnetic class="tactile-btn inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-white/85 hover:bg-white text-forest border border-forest/20 font-mono text-xs uppercase tracking-wider">
+                <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald"></i>
+                <span>Pass Baton Now</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: APPLE-STYLE SCROLL-SCRUBBED BATON STAGE +       -->
+    <!-- IN-PLACE AGENT/IDE SWITCHER (60fps Canvas, 0 Bloat)        -->
+    <!-- ========================================================= -->
+    <section id="warp-sequence" class="relative h-[280vh] bg-obsidian text-white border-b border-lime/15">
+      <div id="warp-sticky" class="sticky top-0 h-[100dvh] w-full overflow-hidden flex flex-col justify-between">
+        <!-- Seamless Full-Bleed 60fps Scroll-Scrubbed Canvas -->
+        <canvas id="scrub-baton-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Subtle Architectural Frame Lines -->
+        <div class="absolute inset-6 sm:inset-12 border border-lime/10 pointer-events-none"></div>
+
+        <!-- Top Stage Meta + Variant Switcher Pills -->
+        <div class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-20 sm:pt-24 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
+            <span id="stage-mode-dot" class="w-2 h-2 rounded-full bg-lime"></span>
+            <span id="stage-mode-label" class="text-lime">VS CODE → ANTIGRAVITY</span>
+          </div>
+
+          <div class="flex items-center gap-2 font-mono text-[11px]">
+            <button id="variant-prev-btn" type="button" aria-label="Previous relay mode" class="tactile-btn w-9 h-9 rounded-full border border-white/20 hover:border-lime hover:text-lime flex items-center justify-center bg-obsidian/70 backdrop-blur-sm">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div id="variant-dots" class="flex items-center gap-1.5 px-2">
+              <button type="button" data-variant="0" class="variant-dot w-6 h-1.5 rounded-full bg-lime transition-all"></button>
+              <button type="button" data-variant="1" class="variant-dot w-2 h-1.5 rounded-full bg-white/25 hover:bg-white/50 transition-all"></button>
+              <button type="button" data-variant="2" class="variant-dot w-2 h-1.5 rounded-full bg-white/25 hover:bg-white/50 transition-all"></button>
+            </div>
+            <button id="variant-next-btn" type="button" aria-label="Next relay mode" class="tactile-btn w-9 h-9 rounded-full border border-white/20 hover:border-lime hover:text-lime flex items-center justify-center bg-obsidian/70 backdrop-blur-sm">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center Overlay Typography (Synchronized to Scroll Progress) -->
+        <div class="relative z-10 max-w-5xl mx-auto px-6 text-center pointer-events-none">
+          <div id="warp-kicker" class="font-mono text-xs uppercase tracking-[0.26em] text-lime/85 mb-4">
+            PHASE 01 · ASSEMBLE SHARED MEMORY
+          </div>
+          <h2 id="warp-headline" class="font-display-tight text-[3.25rem] sm:text-[5.5rem] lg:text-[7.5rem] font-bold text-white tracking-tight leading-[0.9] drop-shadow-[0_6px_30px_rgba(13,25,20,0.85)]">
+            HAND OFF WITH<br />ZERO REPEATS
+          </h2>
+          <p id="warp-sub" class="mt-5 font-mono text-xs sm:text-sm text-cream/75 max-w-xl mx-auto bg-obsidian/55 backdrop-blur-sm px-4 py-2 rounded-full border border-white/10 inline-block">
+            Scroll to scrub the baton pass from Agent A → Geniffy → Agent B.
+          </p>
+        </div>
+
+        <!-- Bottom Stage Live Snippet + Frame Scrub Bar -->
+        <div class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pb-14 sm:pb-16 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
+          <div id="stage-live-card" class="bg-obsidian/80 backdrop-blur-md border border-white/15 rounded-xl px-4 py-3 max-w-md font-mono text-[11px] space-y-1">
+            <div class="flex items-center justify-between gap-4 text-[10px] uppercase tracking-wider">
+              <span id="stage-card-tag" class="text-lime font-semibold">ACTIVE PROTOCOL</span>
+              <span id="stage-card-metric" class="text-cream/55">team_relay</span>
+            </div>
+            <div id="stage-card-line" class="text-cream/85 truncate">HANDOFF | DONE | NEXT | BROKEN → synced via Geniffy MCP</div>
+          </div>
+
+          <div class="w-full sm:w-56 space-y-1.5 font-mono text-[10px] uppercase tracking-widest text-cream/60">
+            <div class="flex items-center justify-between">
+              <span>SCRUB SEQUENCE</span>
+              <span id="scrub-frame-readout" class="text-lime">FRAME 000 / 240</span>
+            </div>
+            <div class="h-1 w-full rounded-full bg-white/10 overflow-hidden">
+              <div id="scrub-progress-bar" class="h-full bg-lime w-0 transition-none"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 3: INTERACTIVE NEURAL MEMORY GRAPH (Obsidian)      -->
+    <!-- ========================================================= -->
+    <section id="graph-section" class="arch-grid-dark text-white py-28 sm:py-36 border-b border-lime/15">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 reveal-up">
+          <div>
+            <h2 class="font-display-tight text-4xl sm:text-6xl font-bold text-white">
+              SYNAPTIC MEMORY GRAPH
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-cream/70 max-w-xl">
+              Drag nodes, hover to isolate pathways, or pass the baton live to sync pending Geniffy sources.
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="graph-live-status" class="font-mono text-xs text-lime">LIVE · team_relay</span>
+            <button id="reset-graph-btn" type="button" class="tactile-btn px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-mono text-[11px] uppercase tracking-wider text-cream">
+              Reset Layout
+            </button>
+            <button id="trigger-baton-btn" type="button" class="tactile-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-lime hover:bg-limeBright text-obsidian font-mono text-[11px] font-semibold uppercase tracking-wider disabled:opacity-50">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              Sync Baton
+            </button>
+          </div>
+        </div>
+
+        <div class="bezel-dark-outer reveal-up">
+          <div class="bezel-dark-inner p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div id="neural-graph-stage" class="lg:col-span-9 relative h-[380px] sm:h-[440px] rounded-xl bg-[#09120e] border border-white/10 overflow-hidden select-none">
+              <canvas id="neural-pulse-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+              <svg id="neural-graph-svg" class="relative z-10 w-full h-full" viewBox="0 0 820 430" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+
+            <div class="lg:col-span-3 flex flex-col justify-between gap-5">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-lime">Pathways</span>
+                  <button id="graph-filter-clear" type="button" class="font-mono text-[10px] text-cream/55 hover:text-lime">All</button>
+                </div>
+                <div id="graph-legend" class="space-y-1.5 font-mono text-[11px]">
+                  <button type="button" data-edge-type="handoff" class="graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-left transition">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#d3e669]"></span>Handoff</span>
+                    <span class="text-[10px] text-cream/40">solid</span>
+                  </button>
+                  <button type="button" data-edge-type="deadend" class="graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-left transition">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#e64e36]"></span>Dead-End</span>
+                    <span class="text-[10px] text-cream/40">dashed</span>
+                  </button>
+                  <button type="button" data-edge-type="briefing" class="graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-left transition">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22a559]"></span>Briefing</span>
+                    <span class="text-[10px] text-cream/40">solid</span>
+                  </button>
+                  <button type="button" data-edge-type="code" class="graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-left transition">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#2dd4bf]"></span>Workspace</span>
+                    <span class="text-[10px] text-cream/40">solid</span>
+                  </button>
+                  <button type="button" data-edge-type="policy" class="graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-left transition">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span>Guardrail</span>
+                    <span class="text-[10px] text-cream/40">dashed</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-obsidianCard border border-lime/20 p-4 font-mono text-[11px] space-y-2">
+                <div class="flex items-center justify-between">
+                  <span id="gni-role" class="text-[10px] uppercase tracking-wider text-lime">MEMORY HUB</span>
+                  <span id="gni-id" class="text-[10px] text-cream/45">team_relay</span>
+                </div>
+                <div id="gni-title" class="font-display-tight text-xl text-white">Geniffy · team_relay</div>
+                <p id="gni-desc" class="text-cream/75 leading-relaxed">Central shared memory bridging Agent A and Agent B.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 4: MODULES GALLERY (Scroll-Velocity Skew Cards)    -->
+    <!-- ========================================================= -->
+    <section id="modules" class="arch-grid-light py-28 sm:py-36 border-b border-forest/12">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 reveal-up">
+          <h2 class="font-display-tight text-4xl sm:text-6xl font-bold text-forest">
+            THREE PRIMITIVES.<br />ONE SHARED SPACE.
+          </h2>
+          <p class="text-sm sm:text-base text-inkMuted max-w-md">
+            Click any primitive to inspect its live Geniffy payload from <code class="font-mono text-forest bg-lime/55 px-1.5 py-0.5 rounded space-name">team_relay</code>.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <!-- Module 1: Briefing -->
+          <article data-module="briefing" class="open-module-btn vel-card group cursor-pointer flex flex-col">
+            <div class="relative rounded-xl bg-obsidian border border-forest/20 overflow-hidden aspect-[4/3] p-6 flex flex-col justify-between transition-colors duration-300 group-hover:border-lime">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] uppercase tracking-widest text-cream/55">briefing()</span>
+                <span id="mod-briefing-pill" class="px-2 py-0.5 bg-lime text-obsidian font-mono text-[10px] font-semibold uppercase">LIVE</span>
+              </div>
+              <div id="mod-briefing-preview" class="font-mono text-xs text-cream/85 space-y-1.5 overflow-hidden">
+                <div class="text-lime"># Loading live briefing...</div>
+              </div>
+              <div class="flex items-center justify-between font-mono text-[10px] text-cream/50 pt-3 border-t border-white/10">
+                <span>Cold-start synthesis</span>
+                <span class="text-lime group-hover:translate-x-1 transition-transform">INSPECT ↗</span>
+              </div>
+            </div>
+            <div class="mt-4 flex items-baseline justify-between font-mono text-xs">
+              <span class="font-semibold text-forest uppercase tracking-wider">Session Briefing</span>
+              <span class="text-inkMuted">01</span>
+            </div>
+          </article>
+
+          <!-- Module 2: Dead-End Log -->
+          <article data-module="deadend" class="open-module-btn vel-card group cursor-pointer flex flex-col lg:mt-8">
+            <div class="relative rounded-xl bg-obsidian border border-forest/20 overflow-hidden aspect-[4/3] p-6 flex flex-col justify-between transition-colors duration-300 group-hover:border-coral">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] uppercase tracking-widest text-cream/55">conftest.py hook</span>
+                <span id="mod-deadend-pill" class="px-2 py-0.5 bg-coral text-white font-mono text-[10px] font-semibold uppercase">0 LOGGED</span>
+              </div>
+              <div id="mod-deadend-preview" class="font-mono text-xs text-cream/85 space-y-2 overflow-hidden">
+                <div class="text-cream/60">Fetching dead-ends...</div>
+              </div>
+              <div class="flex items-center justify-between font-mono text-[10px] text-cream/50 pt-3 border-t border-white/10">
+                <span>Auto pytest capture</span>
+                <span class="text-coral group-hover:translate-x-1 transition-transform">INSPECT ↗</span>
+              </div>
+            </div>
+            <div class="mt-4 flex items-baseline justify-between font-mono text-xs">
+              <span class="font-semibold text-forest uppercase tracking-wider">Dead-End Log</span>
+              <span class="text-inkMuted">02</span>
+            </div>
+          </article>
+
+          <!-- Module 3: Atomic Handoff -->
+          <article data-module="handoff" class="open-module-btn vel-card group cursor-pointer flex flex-col">
+            <div class="relative rounded-xl bg-obsidian border border-forest/20 overflow-hidden aspect-[4/3] p-6 flex flex-col justify-between transition-colors duration-300 group-hover:border-emerald">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] uppercase tracking-widest text-cream/55">HANDOFF | DONE | NEXT</span>
+                <span id="mod-handoff-pill" class="px-2 py-0.5 bg-emerald text-white font-mono text-[10px] font-semibold uppercase">READY</span>
+              </div>
+              <div id="mod-handoff-preview" class="font-mono text-xs text-cream/85 space-y-1.5 overflow-hidden">
+                <div class="text-emerald">Loading handoffs...</div>
+              </div>
+              <div class="flex items-center justify-between font-mono text-[10px] text-cream/50 pt-3 border-t border-white/10">
+                <span>Deterministic baton</span>
+                <span class="text-emerald group-hover:translate-x-1 transition-transform">INSPECT ↗</span>
+              </div>
+            </div>
+            <div class="mt-4 flex items-baseline justify-between font-mono text-xs">
+              <span class="font-semibold text-forest uppercase tracking-wider">Atomic Handoff</span>
+              <span class="text-inkMuted">03</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 5: PROTOCOL PACKET + MEMORY CORE (Forest Green)    -->
+    <!-- ========================================================= -->
+    <section id="protocol-section" class="arch-grid-forest text-white py-28 sm:py-36 border-b border-lime/15">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-7 space-y-6 reveal-up">
+          <h2 class="font-display-tight text-4xl sm:text-6xl font-bold">
+            ONE COMPACT PACKET.<br />ZERO AMBIGUITY.
+          </h2>
+
+          <div id="scenario-tabs" class="flex flex-wrap gap-2"></div>
+
+          <div class="bezel-dark-outer">
+            <div class="bezel-dark-inner overflow-hidden">
+              <div class="px-5 py-3.5 bg-obsidianCard border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <span id="code-card-filename" class="font-mono text-xs text-lime">HANDOFF · team_relay</span>
+                <div class="flex items-center gap-2">
+                  <button id="copy-handoff-btn" type="button" class="tactile-btn px-3 py-1 rounded bg-white/10 hover:bg-white/20 font-mono text-[11px] text-cream">Copy</button>
+                  <button id="simulate-pickup-btn" type="button" class="tactile-btn px-3 py-1 rounded bg-lime hover:bg-limeBright text-obsidian font-mono text-[11px] font-semibold">Verify &amp; Sync</button>
+                </div>
+              </div>
+              <div class="p-6 font-mono text-xs sm:text-sm leading-relaxed">
+                <div id="code-card-meta" class="text-cream/50 text-[11px] mb-3"></div>
+                <pre id="handoff-code-pre" class="whitespace-pre-wrap break-words text-cream/95"></pre>
+              </div>
+              <div id="pickup-verify-bar" class="hidden px-5 py-3 bg-lime/15 border-t border-lime/30 font-mono text-xs text-lime flex items-center justify-between">
+                <span id="pickup-verify-text">✓ Synced with Geniffy.</span>
+                <span id="pickup-verify-badge" class="font-bold">SYNCED</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 reveal-up">
+          <div class="halftone-frame rounded-2xl border border-lime/30 bg-obsidian overflow-hidden shadow-2xl">
+            <img
+              id="parallax-core-img"
+              src="/assets/memory_core.png"
+              alt="Shared memory core illustration"
+              class="w-full h-auto object-cover block scale-105"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 6: LIVE CONTROL PLANE (Clean, Functional, Calm)    -->
+    <!-- ========================================================= -->
+    <section id="control-plane" class="arch-grid-light py-28 sm:py-36 border-b border-forest/12">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 reveal-up">
+          <div>
+            <h2 class="font-display-tight text-4xl sm:text-6xl font-bold text-forest">
+              CONTROL PLANE
+            </h2>
+            <p class="mt-2 text-sm sm:text-base text-inkMuted">
+              Live telemetry, Geniffy Q&amp;A, and dead-end management for <span class="font-mono text-forest space-name">team_relay</span>.
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="refresh-state-btn" type="button" class="tactile-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-forest/15 hover:border-forest/40 font-mono text-xs text-forest">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              Refresh
+            </button>
+            <button id="toggle-baton-status-btn" type="button" class="tactile-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-forest text-lime font-mono text-xs font-semibold uppercase tracking-wider disabled:opacity-50">
+              <span id="baton-status-dot" class="w-2 h-2 rounded-full bg-lime"></span>
+              <span id="baton-status-text">Baton Ready</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="backend-error-banner" class="hidden mb-6 rounded-xl border border-coral/40 bg-coral/10 text-coral font-mono text-xs p-4 space-y-1"></div>
+
+        <div class="bezel-outer reveal-up">
+          <div class="bezel-inner p-6 sm:p-8 space-y-8">
+            <!-- Quiet 4-column Metrics Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 pb-8 border-b border-forest/10">
+              <div>
+                <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted">Latest Pytest Run</div>
+                <div id="kpi-test-runs" class="font-display-tight text-4xl sm:text-5xl text-forest mt-1.5">—</div>
+                <div id="kpi-pass-rate" class="font-mono text-[11px] text-emerald mt-1">Waiting for runs</div>
+              </div>
+              <div>
+                <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted">Failed Cycles</div>
+                <div id="kpi-failed-cycles" class="font-display-tight text-4xl sm:text-5xl text-coral mt-1.5">0</div>
+                <div id="kpi-total-runs" class="font-mono text-[11px] text-inkMuted mt-1">of 0 runs</div>
+              </div>
+              <div>
+                <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted">Wall-Clock &amp; Ratio</div>
+                <div id="kpi-wallclock" class="font-display-tight text-4xl sm:text-5xl text-forest mt-1.5">—</div>
+                <div id="kpi-compression" class="font-mono text-[11px] text-inkMuted mt-1">Baseline: —</div>
+              </div>
+              <div>
+                <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted">Active Dead-Ends</div>
+                <div id="kpi-deadend-count" class="font-display-tight text-4xl sm:text-5xl text-forest mt-1.5">0</div>
+                <div id="kpi-deadend-sub" class="font-mono text-[11px] text-inkMuted mt-1">Live in team_relay</div>
+              </div>
+            </div>
+
+            <!-- Chart + Ask Memory -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div class="lg:col-span-7 flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h3 class="font-display-tight text-2xl text-forest">Run Telemetry</h3>
+                    <p id="chart-subtitle" class="font-mono text-[11px] text-inkMuted">Live from .relay_metrics.json</p>
+                  </div>
+                  <div class="inline-flex rounded-lg bg-cream p-1 border border-forest/10 font-mono text-[11px]">
+                    <button type="button" data-metric="wallclock" class="chart-metric-btn px-3 py-1 rounded bg-forest text-lime font-semibold">Wall-Clock (s)</button>
+                    <button type="button" data-metric="cycles" class="chart-metric-btn px-3 py-1 rounded text-inkMuted hover:text-forest">Pass / Fail</button>
+                  </div>
+                </div>
+                <div class="relative h-64 w-full bg-cream/60 rounded-xl border border-forest/10 p-3">
+                  <canvas id="benchmarkChart"></canvas>
+                </div>
+              </div>
+
+              <div class="lg:col-span-5 rounded-xl bg-obsidian text-white p-5 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-display-tight text-2xl text-white">Ask Memory</h3>
+                    <span class="font-mono text-[10px] text-lime space-name">team_relay</span>
+                  </div>
+                  <form id="ask-memory-form" class="flex gap-2 mb-3">
+                    <input
+                      id="ask-memory-input"
+                      type="text"
+                      placeholder="Why did the charge fail?"
+                      class="flex-1 min-w-0 bg-obsidianCard border border-white/15 focus:border-lime rounded-lg px-3 py-2 font-mono text-xs text-white placeholder-white/40 focus:outline-none"
+                    />
+                    <button id="ask-memory-btn" type="submit" class="tactile-btn px-4 py-2 rounded-lg bg-lime hover:bg-limeBright text-obsidian font-mono text-xs font-semibold uppercase disabled:opacity-50">
+                      Ask
+                    </button>
+                  </form>
+                  <div class="flex flex-wrap gap-1.5 mb-4">
+                    <button type="button" data-query="Why did the partner gateway reject the amount?" class="memory-chip px-2.5 py-1 rounded bg-white/10 hover:bg-lime hover:text-obsidian font-mono text-[10px] text-cream/90 transition">paise float error?</button>
+                    <button type="button" data-query="Why did the webhook retry test double charge?" class="memory-chip px-2.5 py-1 rounded bg-white/10 hover:bg-lime hover:text-obsidian font-mono text-[10px] text-cream/90 transition">webhook retry?</button>
+                    <button type="button" data-query="Why did balance rollback fail in test_ledger?" class="memory-chip px-2.5 py-1 rounded bg-white/10 hover:bg-lime hover:text-obsidian font-mono text-[10px] text-cream/90 transition">balance rollback?</button>
+                  </div>
+                  <div id="ask-memory-output" class="bg-obsidianCard border border-white/10 rounded-lg p-3.5 font-mono text-xs text-cream/85 min-h-[120px] max-h-48 overflow-auto space-y-2">
+                    <div class="text-lime text-[10px] uppercase tracking-wider">Ready</div>
+                    <p class="leading-relaxed text-cream/75">Query live memories in <span class="text-lime space-name">team_relay</span> via <code class="text-lime">/api/ask</code>.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Briefing -->
+            <div class="rounded-xl bg-cream border border-forest/10 p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11px] uppercase tracking-wider text-forest font-semibold">Live Geniffy Briefing</span>
+                <span id="briefing-bytes-badge" class="font-mono text-[11px] text-inkMuted">0 B</span>
+              </div>
+              <pre id="live-briefing-pre" class="font-mono text-xs whitespace-pre-wrap text-ink/85 max-h-40 overflow-auto leading-relaxed">Loading live briefing...</pre>
+            </div>
+
+            <!-- Dead-Ends Management -->
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-display-tight text-2xl text-forest">Dead-Ends Log</h3>
+                  <p class="font-mono text-[11px] text-inkMuted">Correct or forget entries directly in Geniffy</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="deadend-filter-input" type="text" placeholder="Filter..." class="bg-cream border border-forest/15 focus:border-forest rounded-lg px-3 py-1.5 font-mono text-xs text-ink focus:outline-none w-36" />
+                  <form id="add-deadend-form" class="flex items-center gap-2">
+                    <input id="new-deadend-input" type="text" placeholder="Log a dead-end note..." class="bg-cream border border-forest/15 focus:border-forest rounded-lg px-3 py-1.5 font-mono text-xs text-ink focus:outline-none w-56 sm:w-64" />
+                    <button id="add-deadend-btn" type="submit" class="tactile-btn px-3.5 py-1.5 rounded-lg bg-forest text-lime font-mono text-xs font-semibold uppercase hover:bg-forestDeep disabled:opacity-50">+ Log</button>
+                  </form>
+                </div>
+              </div>
+              <div id="deadends-list" class="space-y-2 max-h-80 overflow-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 7: TRUST & GUARDRAILS (Clean 3-Column Editorial)   -->
+    <!-- ========================================================= -->
+    <section id="trust" class="arch-grid-dark text-white py-28 sm:py-36 border-b border-lime/15">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10">
+        <div class="max-w-2xl mb-16 reveal-up">
+          <h2 class="font-display-tight text-4xl sm:text-6xl font-bold text-white">
+            TRUSTED MEMORY.<br />ZERO SURPRISES.
+          </h2>
+          <p class="mt-4 text-sm sm:text-base text-cream/70">
+            Every write is redacted, every memory is treated strictly as data, and wiping a shared space requires typed confirmation.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 reveal-up">
+          <div class="border-t border-lime/30 pt-6 space-y-3">
+            <div class="font-mono text-xs text-lime uppercase tracking-wider">01 / Pre-Write Redaction</div>
+            <h3 class="font-display-tight text-2xl text-white">No Secrets in Memory</h3>
+            <p class="text-sm text-cream/70 leading-relaxed">
+              <code class="font-mono text-lime">redact_secrets()</code> strips API keys, <code class="font-mono text-lime">.env</code> assignments, and bearer tokens before payloads leave the server.
+            </p>
+          </div>
+
+          <div class="border-t border-lime/30 pt-6 space-y-3">
+            <div class="font-mono text-xs text-lime uppercase tracking-wider">02 / Data-Plane Isolation</div>
+            <h3 class="font-display-tight text-2xl text-white">Notes, Not Commands</h3>
+            <p class="text-sm text-cream/70 leading-relaxed">
+              Retrieved memories render strictly as non-executable text notes—never evaluated as shell commands or prompt overrides.
+            </p>
+          </div>
+
+          <div class="border-t border-coral/50 pt-6 space-y-4">
+            <div class="font-mono text-xs text-coral uppercase tracking-wider">03 / Destructive Guard</div>
+            <h3 class="font-display-tight text-2xl text-white">Typed Wipe Confirmation</h3>
+            <p class="text-sm text-cream/70 leading-relaxed">
+              Purging <span class="font-mono text-lime space-name">team_relay</span> requires typing <code class="font-mono text-coral">WIPE team_relay</code> explicitly.
+            </p>
+            <button id="open-wipe-modal-btn" type="button" class="tactile-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-coral/60 text-coral hover:bg-coral hover:text-white font-mono text-xs uppercase tracking-wider">
+              Open Wipe Guard
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-forest text-white pt-16 pb-20 overflow-hidden relative">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 font-mono text-xs text-cream/75 pb-8 border-b border-lime/15">
+      <div>AGENT RELAY · GENIFFY MCP · SPACE <span class="text-lime space-name">team_relay</span></div>
+      <div class="flex items-center gap-5">
+        <button id="footer-cmd-btn" type="button" class="hover:text-lime transition-colors">⌘K Command Bar</button>
+        <button id="footer-wipe-btn" type="button" class="hover:text-coral transition-colors">Wipe Space</button>
+      </div>
+    </div>
+    <div class="w-full overflow-hidden select-none pointer-events-none leading-none -mb-10 sm:-mb-16 mt-4">
+      <div class="font-display-tight text-center text-lime font-bold tracking-[-0.04em] text-[28vw] sm:text-[22vw] leading-[0.76] opacity-95">
+        Relay
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: ⌘K COMMAND PALETTE (Instant, Zero-Delay) -->
+  <div id="cmd-modal" class="hidden fixed inset-0 z-50 bg-obsidian/80 backdrop-blur-sm flex items-start justify-center pt-24 px-4">
+    <div class="bg-obsidianCard border border-lime/30 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden text-white">
+      <div class="flex items-center gap-3 px-4 py-3.5 border-b border-white/10">
+        <i data-lucide="search" class="w-4 h-4 text-lime"></i>
+        <input id="cmd-search-input" type="text" placeholder="Jump to section or run live action..." class="flex-1 bg-transparent font-mono text-sm text-white placeholder-white/40 focus:outline-none" />
+        <button id="close-cmd-btn" type="button" class="font-mono text-[11px] px-2 py-0.5 rounded bg-white/10 text-cream/75">ESC</button>
+      </div>
+      <div id="cmd-results" class="p-2 max-h-72 overflow-y-auto space-y-1 font-mono text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: LIVE INSPECTOR -->
+  <div id="inspector-modal" class="hidden fixed inset-0 z-50 bg-obsidian/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-obsidianCard border border-lime/30 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden text-white">
+      <div class="px-5 py-4 bg-forest border-b border-white/10 flex items-center justify-between">
+        <div>
+          <span id="inspector-badge" class="font-mono text-[10px] uppercase tracking-widest text-lime">INSPECTOR</span>
+          <h3 id="inspector-title" class="font-display-tight text-2xl text-white">Title</h3>
+        </div>
+        <button id="close-inspector-btn" type="button" class="p-1.5 rounded bg-white/10 hover:bg-white/20 text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="inspector-desc" class="text-sm text-cream/80 leading-relaxed"></p>
+        <pre id="inspector-code" class="bg-obsidian border border-white/10 rounded-xl p-4 font-mono text-xs text-lime overflow-x-auto max-h-96 whitespace-pre-wrap"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TYPED WIPE CONFIRMATION -->
+  <div id="wipe-modal" class="hidden fixed inset-0 z-50 bg-obsidian/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-obsidianCard border border-coral/60 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden text-white">
+      <div class="px-5 py-4 bg-coral/15 border-b border-coral/30 flex items-center justify-between">
+        <span class="text-coral font-mono text-xs font-bold uppercase">Typed Confirmation Required</span>
+        <button id="close-wipe-btn" type="button" class="text-white/70 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-cream/85 leading-relaxed">
+          Type <strong id="wipe-phrase-label" class="font-mono text-coral">WIPE team_relay</strong> to permanently erase all memories in <code class="font-mono text-lime space-name">team_relay</code>.
+        </p>
+        <input id="wipe-confirm-input" type="text" placeholder="Type WIPE team_relay" class="w-full bg-obsidian border border-white/20 focus:border-coral rounded-lg px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none" />
+        <div class="flex items-center justify-end gap-2">
+          <button id="cancel-wipe-btn" type="button" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 font-mono text-xs">Cancel</button>
+          <button id="execute-wipe-btn" type="button" disabled class="px-4 py-2 rounded-lg bg-coral text-white font-mono text-xs font-bold uppercase opacity-40 cursor-not-allowed">Confirm Wipe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-12 right-6 z-50 hidden bg-obsidian border border-lime/50 text-cream px-4 py-2.5 rounded-lg shadow-2xl font-mono text-xs flex items-center gap-2.5">
+    <span class="w-2 h-2 rounded-full bg-lime"></span>
+    <span id="toast-msg">Done</span>
+  </div>
+
+  <script>
+    if (window.lucide) lucide.createIcons();
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    // ---------- STATE ----------
+    const state = {
+      space: 'team_relay',
+      live: null,
+      syncing: false,
+      activeScenarioKey: null,
+      scenarios: {},
+      activeChartMetric: 'wallclock',
+      deadFilter: '',
+      editingDeadEndId: null,
+      scrollVelocity: 0,
+      warpProgress: 0,
+    };
+
+    const FALLBACK_SCENARIOS = {
+      schema_paise: {
+        tabLabel: 'Schema · Ledger Paise',
+        filename: 'HANDOFF | PS-05 · team_relay',
+        meta: 'VS Code (Agent A) → Antigravity (Agent B)',
+        code: `HANDOFF | DONE: Confirmed partner gateway rejects float amounts (HTTP 400 ERR_AMT_TYPE) and requires positive integer paise | NEXT: Fix integer minor-unit conversion, webhook idempotency, and atomic balance rollback in sandbox_app/ledger.py | BROKEN: 3 pytest failures in sandbox_app/test_ledger.py`,
+        badge: 'AGENTS.md',
+      },
+      schema_sync: {
+        tabLabel: 'Schema · Baton Sync',
+        filename: 'HANDOFF | Sync Protocol · team_relay',
+        meta: 'CLI: python relay.py handoff · API: POST /api/handoff',
+        code: `HANDOFF | DONE: All pytest failure hooks queued to .relay_sync.json and indexed via wait_for_source() | NEXT: Agent B calls briefing(project="ps05-agent-relay") before touching code | BROKEN: none`,
+        badge: 'BATON READY',
+      },
+    };
+
+    // ---------- HELPERS ----------
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function shortText(str, max = 110) {
+      const s = String(str ?? '').trim();
+      return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
+    function fmtTime(iso) {
+      if (!iso) return 'live';
+      try {
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch { return String(iso); }
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    async function apiCall(path, body) {
+      const res = await fetch(path, body === undefined ? {} : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText || 'Request failed');
+      return data;
+    }
+
+    // ---------- CLOCK + CURSOR HUD + PRECISION FOLLOWER ----------
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('hud-clock').textContent = `${state.space.toUpperCase()} · ${hh}:${mm}:${ss}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const mouse = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4, active: false };
+    if (isFinePointer && !prefersReducedMotion && window.gsap) {
+      const cursor = document.getElementById('precision-cursor');
+      const setX = gsap.quickTo(cursor, 'x', { duration: 0.22, ease: 'power3.out' });
+      const setY = gsap.quickTo(cursor, 'y', { duration: 0.22, ease: 'power3.out' });
+      const coordsEl = document.getElementById('hud-coords');
+
+      window.addEventListener('pointermove', (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        mouse.active = true;
+        cursor.style.opacity = '1';
+        setX(e.clientX);
+        setY(e.clientY);
+        coordsEl.textContent = `${String(Math.round(e.clientX)).padStart(4, '0')} X ${String(Math.round(e.clientY)).padStart(4, '0')} Y`;
+      }, { passive: true });
+
+      document.addEventListener('pointerover', (e) => {
+        if (e.target.closest('a, button, input, .open-module-btn, .graph-node-group')) {
+          cursor.classList.add('is-hover');
+        }
+      });
+      document.addEventListener('pointerout', (e) => {
+        if (e.target.closest('a, button, input, .open-module-btn, .graph-node-group')) {
+          cursor.classList.remove('is-hover');
+        }
+      });
+
+      // Subtle magnetic pull on hero CTAs
+      document.querySelectorAll('[data-magnetic]').forEach((el) => {
+        const mx = gsap.quickTo(el, 'x', { duration: 0.35, ease: 'power3.out' });
+        const my = gsap.quickTo(el, 'y', { duration: 0.35, ease: 'power3.out' });
+        el.addEventListener('pointermove', (e) => {
+          const r = el.getBoundingClientRect();
+          mx(((e.clientX - r.left) / r.width - 0.5) * 14);
+          my(((e.clientY - r.top) / r.height - 0.5) * 10);
+        });
+        el.addEventListener('pointerleave', () => { mx(0); my(0); });
+      });
+    }
+
+    // ---------- HERO INTERACTIVE DOT-MATRIX CANVAS ----------
+    (function initHeroMatrix() {
+      const canvas = document.getElementById('hero-matrix-canvas');
+      if (!canvas || prefersReducedMotion) return;
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, dots = [];
+      const spacing = 36;
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        w = canvas.width = Math.round(rect.width);
+        h = canvas.height = Math.round(rect.height);
+        dots = [];
+        for (let y = spacing / 2; y < h; y += spacing) {
+          for (let x = spacing / 2; x < w; x += spacing) {
+            dots.push({ x, y });
+          }
+        }
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      let t = 0;
+      function draw() {
+        t += 0.015;
+        ctx.clearRect(0, 0, w, h);
+        const rect = canvas.getBoundingClientRect();
+        const mx = mouse.x - rect.left;
+        const my = mouse.y - rect.top;
+
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          const dx = d.x - mx;
+          const dy = d.y - my;
+          const dist = Math.hypot(dx, dy);
+          const wave = Math.sin(d.x * 0.012 + t) * Math.cos(d.y * 0.012 - t * 0.7);
+
+          if (mouse.active && dist < 170) {
+            const p = 1 - dist / 170;
+            const radius = 1.4 + p * 3.8;
+            ctx.fillStyle = p > 0.45 ? 'rgba(211, 230, 105, 0.95)' : 'rgba(34, 165, 89, 0.55)';
+            ctx.beginPath();
+            ctx.arc(d.x + dx * p * 0.08, d.y + dy * p * 0.08, radius, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (wave > 0.55) {
+            ctx.fillStyle = 'rgba(24, 57, 43, 0.14)';
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, 1.35, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    // ---------- APPLE-STYLE 60FPS SCROLL-SCRUBBED BATON CANVAS + IDE SWITCHER ----------
+    const RELAY_VARIANTS = [
+      {
+        label: 'VS CODE → ANTIGRAVITY',
+        accent: '#d3e669',
+        secondary: '#22a559',
+        leftNode: 'VS CODE',
+        rightNode: 'ANTIGRAVITY',
+        tag: 'PRIMARY RELAY · PS-05',
+        line: 'HANDOFF | DONE | NEXT | BROKEN → synced live in Geniffy',
+        beats: [
+          { k: 'PHASE 01 · ASSEMBLE SHARED MEMORY', h: 'HAND OFF WITH<br />ZERO REPEATS', s: 'Scroll to scrub the baton pass from VS Code → Geniffy → Antigravity.' },
+          { k: 'PHASE 02 · CAPTURE & DEDUPLICATE', h: 'EVERY DEAD END<br />LOCKED ONCE', s: 'Failed hypotheses anchor in shared memory so Agent B never retries them.' },
+          { k: 'PHASE 03 · INSTANT PICKUP', h: 'BATON READY<br />IN 142MS', s: 'Antigravity loads the bounded briefing and resumes the exact NEXT step.' },
+        ],
+      },
+      {
+        label: 'CLAUDE CODE → CURSOR',
+        accent: '#22a559',
+        secondary: '#2dd4bf',
+        leftNode: 'CLAUDE CODE',
+        rightNode: 'CURSOR',
+        tag: 'CROSS-IDE MCP PROTOCOL',
+        line: 'briefing(project="ps05-agent-relay") → search("DEAD END") before edit',
+        beats: [
+          { k: 'PHASE 01 · ZERO CONTEXT RESET', h: 'SWITCH IDES.<br />KEEP THE BRAIN.', s: 'One persistent Geniffy space shared across every coding agent.' },
+          { k: 'PHASE 02 · PRE-EDIT GUARDRAIL', h: 'SEARCH DEAD ENDS<br />BEFORE EDITING', s: 'AGENTS.md enforces checking past failures before touching any file.' },
+          { k: 'PHASE 03 · CONTINUOUS VELOCITY', h: 'ZERO TRIBAL<br />KNOWLEDGE LOST', s: 'Architectural decisions and hidden API contracts persist automatically.' },
+        ],
+      },
+      {
+        label: 'PYTEST AUTO-CAPTURE',
+        accent: '#e64e36',
+        secondary: '#d3e669',
+        leftNode: 'PYTEST HOOK',
+        rightNode: 'GENIFFY SYNC',
+        tag: 'CONFTEST.PY AUTOMATION',
+        line: '[RELAY_EVENT:DEAD_END] → queued to .relay_sync.json → wait_for_source()',
+        beats: [
+          { k: 'PHASE 01 · FAILURE INTERCEPT', h: 'FAIL ONCE.<br />LEARN FOREVER.', s: 'pytest_runtest_makereport hashes and deduplicates every failure.' },
+          { k: 'PHASE 02 · SECRET REDACTION', h: 'REDACTED BEFORE<br />IT LEAVES DISK', s: 'API keys and bearer tokens are stripped before writing to Geniffy.' },
+          { k: 'PHASE 03 · ATOMIC SYNC', h: 'ONE COMMAND.<br />BATON READY.', s: 'Run relay.py handoff or click Sync Baton to index every queued source.' },
+        ],
+      },
+    ];
+
+    let activeVariantIdx = 0;
+    let scrubProgress = prefersReducedMotion ? 0.85 : 0;
+    let lastBeatIdx = -1;
+
+    function updateStageCopy(forceAnimate = false) {
+      const v = RELAY_VARIANTS[activeVariantIdx];
+      const beatIdx = Math.min(2, Math.floor(scrubProgress * 2.999));
+      const beat = v.beats[beatIdx];
+
+      document.getElementById('stage-mode-label').textContent = v.label;
+      document.getElementById('stage-mode-label').style.color = v.accent;
+      document.getElementById('stage-mode-dot').style.backgroundColor = v.accent;
+      document.getElementById('stage-card-tag').textContent = v.tag;
+      document.getElementById('stage-card-tag').style.color = v.accent;
+      document.getElementById('stage-card-line').textContent = v.line;
+      document.getElementById('scrub-progress-bar').style.backgroundColor = v.accent;
+
+      const deadCount = (state.live && state.live.dead_ends) ? state.live.dead_ends.length : 0;
+      document.getElementById('stage-card-metric').textContent = `${state.space} · ${deadCount} dead-ends`;
+
+      document.querySelectorAll('.variant-dot').forEach((dot, idx) => {
+        if (idx === activeVariantIdx) {
+          dot.className = 'variant-dot w-6 h-1.5 rounded-full transition-all';
+          dot.style.backgroundColor = v.accent;
+        } else {
+          dot.className = 'variant-dot w-2 h-1.5 rounded-full bg-white/25 hover:bg-white/50 transition-all';
+          dot.style.backgroundColor = '';
+        }
+      });
+
+      if (beatIdx !== lastBeatIdx || forceAnimate) {
+        lastBeatIdx = beatIdx;
+        const hEl = document.getElementById('warp-headline');
+        const kEl = document.getElementById('warp-kicker');
+        const sEl = document.getElementById('warp-sub');
+        kEl.textContent = beat.k;
+        kEl.style.color = v.accent;
+        hEl.innerHTML = beat.h;
+        sEl.textContent = beat.s;
+        if (!prefersReducedMotion && window.gsap) {
+          gsap.fromTo([kEl, hEl, sEl], { opacity: 0.3, y: 14, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, stagger: 0.04, ease: 'power3.out' });
+        }
+      }
+    }
+
+    function switchVariant(deltaOrIdx, isAbsolute = false) {
+      activeVariantIdx = isAbsolute
+        ? deltaOrIdx
+        : (activeVariantIdx + deltaOrIdx + RELAY_VARIANTS.length) % RELAY_VARIANTS.length;
+      updateStageCopy(true);
+    }
+
+    document.getElementById('variant-prev-btn').addEventListener('click', () => switchVariant(-1));
+    document.getElementById('variant-next-btn').addEventListener('click', () => switchVariant(1));
+    document.querySelectorAll('.variant-dot').forEach((dot) => {
+      dot.addEventListener('click', () => switchVariant(Number(dot.dataset.variant), true));
+    });
+
+    (function initScrubBatonCanvas() {
+      const canvas = document.getElementById('scrub-baton-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0;
+
+      const particles = Array.from({ length: 90 }, (_, i) => ({
+        angle: (i / 90) * Math.PI * 2,
+        ring: 0.18 + (i % 5) * 0.085,
+        size: 1.2 + (i % 3) * 0.9,
+        phase: i * 0.37,
+      }));
+      const rays = Array.from({ length: 64 }, (_, i) => ({
+        angle: (i / 64) * Math.PI * 2 + (i % 3) * 0.03,
+        offset: (i * 0.19) % 1,
+        len: 0.08 + (i % 4) * 0.045,
+      }));
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        w = canvas.width = Math.round(rect.width);
+        h = canvas.height = Math.round(rect.height);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      let ambientT = 0;
+      function draw() {
+        ambientT += prefersReducedMotion ? 0 : 0.008;
+        const p = scrubProgress;
+        const v = RELAY_VARIANTS[activeVariantIdx];
+        const cx = w / 2;
+        const cy = h / 2;
+        const minDim = Math.min(w, h);
+
+        ctx.fillStyle = '#0d1914';
+        ctx.fillRect(0, 0, w, h);
+
+        const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, minDim * (0.45 + p * 0.35));
+        bgGrad.addColorStop(0, `${v.accent}22`);
+        bgGrad.addColorStop(0.55, `${v.secondary}0d`);
+        bgGrad.addColorStop(1, 'rgba(13, 25, 20, 0)');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const maxR = Math.hypot(cx, cy);
+        const rayAlpha = 0.12 + p * 0.38;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < rays.length; i++) {
+          const r = rays[i];
+          const prog = (r.offset + p * 1.65 + ambientT * 0.25) % 1;
+          const r1 = prog * prog * maxR * 0.95;
+          const r2 = Math.min(maxR, r1 + maxR * r.len * (0.4 + prog));
+          ctx.strokeStyle = i % 3 === 0 ? v.accent : v.secondary;
+          ctx.globalAlpha = rayAlpha * prog;
+          ctx.lineWidth = 1 + prog * 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(r.angle) * r1, cy + Math.sin(r.angle) * r1);
+          ctx.lineTo(cx + Math.cos(r.angle) * r2, cy + Math.sin(r.angle) * r2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        const coreScale = Math.min(1, 0.25 + p * 1.6);
+        const coreR = minDim * 0.14 * coreScale;
+        for (let ring = 0; ring < 3; ring++) {
+          const rr = coreR * (1 + ring * 0.42);
+          const sweep = Math.min(Math.PI * 2, Math.max(0.3, (p * 2.2 - ring * 0.18) * Math.PI * 2));
+          const rot = ambientT * (ring % 2 === 0 ? 1 : -0.7) + p * Math.PI * (ring % 2 === 0 ? 1.5 : -1.2);
+          ctx.strokeStyle = ring === 0 ? v.accent : v.secondary;
+          ctx.globalAlpha = 0.25 + (ring === 0 ? 0.45 : 0.2);
+          ctx.lineWidth = ring === 0 ? 2 : 1;
+          ctx.setLineDash(ring === 2 ? [5, 7] : []);
+          ctx.beginPath();
+          ctx.arc(cx, cy, rr, rot, rot + sweep);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+
+        for (let i = 0; i < particles.length; i++) {
+          const pt = particles[i];
+          const pull = Math.max(0.35, 1.5 - p * 0.95);
+          const ang = pt.angle + p * 2.6 + ambientT * 0.4;
+          const dist = minDim * pt.ring * pull;
+          const px = cx + Math.cos(ang) * dist;
+          const py = cy + Math.sin(ang) * dist * 0.68;
+          ctx.fillStyle = i % 4 === 0 ? v.accent : v.secondary;
+          ctx.globalAlpha = 0.2 + p * 0.55;
+          ctx.beginPath();
+          ctx.arc(px, py, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        const spreadX = Math.min(w * 0.34, 340);
+        const ax = cx - spreadX;
+        const bx = cx + spreadX;
+        const nodeAlpha = Math.max(0, Math.min(1, (p - 0.12) * 2.4));
+
+        if (nodeAlpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = nodeAlpha * 0.75;
+          ctx.strokeStyle = v.accent;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          ctx.moveTo(ax, cy);
+          ctx.quadraticCurveTo(cx, cy - minDim * 0.22, bx, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const batonT = Math.max(0, Math.min(1, (p - 0.18) / 0.72));
+          const mt = 1 - batonT;
+          const ox = mt * mt * ax + 2 * mt * batonT * cx + batonT * batonT * bx;
+          const oy = mt * mt * cy + 2 * mt * batonT * (cy - minDim * 0.22) + batonT * batonT * cy;
+
+          ctx.shadowColor = v.accent;
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = v.accent;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 7 + Math.sin(batonT * Math.PI) * 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          [[ax, v.leftNode, 1], [bx, v.rightNode, batonT > 0.85 ? 1 : 0.45]].forEach(([nx, lbl, op]) => {
+            ctx.globalAlpha = nodeAlpha * op;
+            ctx.fillStyle = '#12241c';
+            ctx.strokeStyle = v.accent;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(nx, cy, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#f4f5ee';
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(lbl, nx, cy + 38);
+          });
+          ctx.restore();
+        }
+
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+      updateStageCopy(false);
+    })();
+
+    // ---------- LENIS + GSAP SCROLLTRIGGER CHOREOGRAPHY ----------
+    if (!prefersReducedMotion && window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+
+      let lenis = null;
+      if (window.Lenis) {
+        lenis = new Lenis({
+          lerp: 0.085,
+          smoothWheel: true,
+          wheelMultiplier: 0.9,
+          anchors: true,
+        });
+        lenis.on('scroll', (e) => {
+          state.scrollVelocity = e.velocity || 0;
+          ScrollTrigger.update();
+          const thumb = document.getElementById('scroll-thumb');
+          if (thumb && e.limit > 0) {
+            const pct = (e.scroll / e.limit) * 257;
+            thumb.style.transform = `translateY(${pct}%)`;
+          }
+        });
+        gsap.ticker.add((time) => lenis.raf(time * 1000));
+        gsap.ticker.lagSmoothing(0);
+      }
+
+      // 1. Hero masked line-by-line kinetic entrance
+      const heroTl = gsap.timeline({ defaults: { ease: 'power4.out' } });
+      heroTl
+        .from('.hero-line', { yPercent: 110, opacity: 0, duration: 1.0, stagger: 0.11 })
+        .from('.hero-fade', { y: 24, opacity: 0, duration: 0.85, stagger: 0.12 }, '-=0.55');
+
+      // 2. Scroll-scrubbed 60fps baton canvas + synchronized headline beats
+      ScrollTrigger.create({
+        trigger: '#warp-sequence',
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.4,
+        onUpdate: (self) => {
+          scrubProgress = self.progress;
+          const frameNum = String(Math.round(self.progress * 240)).padStart(3, '0');
+          document.getElementById('scrub-frame-readout').textContent = `FRAME ${frameNum} / 240`;
+          document.getElementById('scrub-progress-bar').style.width = `${(self.progress * 100).toFixed(1)}%`;
+          updateStageCopy(false);
+        },
+      });
+
+      // 3. Scroll-velocity liquid skew on Module Gallery cards (haoqi.design signature)
+      const skewSetter = gsap.quickTo('.vel-card', 'skewY', { duration: 0.35, ease: 'power3.out' });
+      ScrollTrigger.create({
+        trigger: '#modules',
+        start: 'top bottom',
+        end: 'bottom top',
+        onUpdate: (self) => {
+          const v = gsap.utils.clamp(-3.5, 3.5, self.getVelocity() / -350);
+          skewSetter(v);
+        },
+        onLeave: () => skewSetter(0),
+        onLeaveBack: () => skewSetter(0),
+      });
+
+      // 4. Subtle parallax on memory core halftone artwork
+      gsap.to('#parallax-core-img', {
+        yPercent: -8,
+        ease: 'none',
+        scrollTrigger: { trigger: '#protocol-section', start: 'top bottom', end: 'bottom top', scrub: 0.8 },
+      });
+
+      // 5. Restrained, once-only editorial reveals
+      gsap.utils.toArray('.reveal-up').forEach((el) => {
+        gsap.from(el, {
+          y: 28,
+          opacity: 0,
+          duration: 0.8,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: el, start: 'top 84%', once: true },
+        });
+      });
+    }
+
+    // ---------- INTERACTIVE NEURAL MEMORY GRAPH ----------
+    const graphEdgeStyles = {
+      handoff:  { color: '#d3e669', dash: '',    width: 2.5 },
+      deadend:  { color: '#e64e36', dash: '6 5', width: 2.0 },
+      briefing: { color: '#22a559', dash: '',    width: 2.0 },
+      code:     { color: '#2dd4bf', dash: '',    width: 1.8 },
+      policy:   { color: '#f59e0b', dash: '4 4', width: 1.8 },
+    };
+
+    const defaultGraphNodes = [
+      { id: 'geniffy',   label: 'Geniffy · team_relay',   short: 'G',   role: 'MEMORY HUB',     x: 410, y: 215, r: 36, fill: '#18392b', stroke: '#d3e669', desc: 'Central shared memory bridging VS Code (Agent A) and Antigravity (Agent B).' },
+      { id: 'agent_a',   label: 'VS Code (Agent A)',     short: 'A',   role: 'SENDER AGENT',   x: 118, y: 155, r: 30, fill: '#133a2a', stroke: '#22a559', desc: 'Captures pytest dead-ends via conftest.py and logs verified fixes.' },
+      { id: 'agent_b',   label: 'Antigravity (Agent B)', short: 'B',   role: 'RECEIVER AGENT', x: 702, y: 235, r: 30, fill: '#193524', stroke: '#d3e669', desc: 'Loads live briefing, skips logged dead-ends, and resumes the exact NEXT step.' },
+      { id: 'handoff',   label: 'HANDOFF Packet',        short: 'HO',  role: 'BATON PACKET',   x: 560, y: 105, r: 24, fill: '#273517', stroke: '#d3e669', desc: 'Deterministic HANDOFF | DONE | NEXT | BROKEN baton synced via /api/handoff.' },
+      { id: 'briefing',  label: 'Live Briefing',         short: 'BR',  role: 'CONTEXT SYNTH',  x: 265, y: 92,  r: 23, fill: '#123325', stroke: '#22a559', desc: 'Bounded cold-start summary fetched live from Geniffy recall().' },
+      { id: 'de_1',      label: 'Dead-End #1',           short: '✕1',  role: 'DEAD-END',       x: 248, y: 332, r: 23, fill: '#3b1916', stroke: '#e64e36', desc: 'Auto-captured pytest failure logged to Geniffy.' },
+      { id: 'de_2',      label: 'Dead-End #2',           short: '✕2',  role: 'DEAD-END',       x: 410, y: 360, r: 21, fill: '#3b1916', stroke: '#e64e36', desc: 'Auto-captured pytest failure logged to Geniffy.' },
+      { id: 'sandbox',   label: 'sandbox_app/',          short: 'PY',  role: 'CODE REF',       x: 568, y: 338, r: 22, fill: '#103130', stroke: '#2dd4bf', desc: 'Target workspace modules under relay telemetry.' },
+      { id: 'agents_md', label: 'AGENTS.md Guard',       short: 'MD',  role: 'POLICY NODE',    x: 410, y: 62,  r: 21, fill: '#352811', stroke: '#f59e0b', desc: 'Enforces secret redaction, data-plane isolation, and typed wipe.' },
+    ];
+
+    const graphEdges = [
+      { from: 'agent_a', to: 'geniffy', type: 'handoff', curve: -34 },
+      { from: 'geniffy', to: 'agent_b', type: 'handoff', curve: -28 },
+      { from: 'geniffy', to: 'handoff', type: 'handoff', curve: -22 },
+      { from: 'handoff', to: 'agent_b', type: 'handoff', curve: -18 },
+      { from: 'agent_a', to: 'briefing', type: 'briefing', curve: -20 },
+      { from: 'briefing', to: 'geniffy', type: 'briefing', curve: 18 },
+      { from: 'agent_a', to: 'de_1', type: 'deadend', curve: 24 },
+      { from: 'de_1', to: 'geniffy', type: 'deadend', curve: -16 },
+      { from: 'de_2', to: 'geniffy', type: 'deadend', curve: 16 },
+      { from: 'geniffy', to: 'sandbox', type: 'code', curve: 22 },
+      { from: 'sandbox', to: 'agent_b', type: 'code', curve: 20 },
+      { from: 'agents_md', to: 'geniffy', type: 'policy', curve: -12 },
+      { from: 'agents_md', to: 'handoff', type: 'policy', curve: 16 },
+      { from: 'de_1', to: 'de_2', type: 'deadend', curve: 16 },
+    ];
+
+    let graphNodes = defaultGraphNodes.map((n) => ({ ...n }));
+    let selectedNodeId = 'geniffy';
+    let hoveredNodeId = null;
+    let activeEdgeFilter = null;
+    let draggingNode = null;
+    let pulseBoostUntil = 0;
+
+    const pulses = graphEdges.map((_, i) => ({ edgeIdx: i, t: (i * 0.17) % 1, speed: 0.0042 + (i % 3) * 0.0014 }));
+
+    function quadPoint(x1, y1, cx, cy, x2, y2, t) {
+      const mt = 1 - t;
+      return { x: mt * mt * x1 + 2 * mt * t * cx + t * t * x2, y: mt * mt * y1 + 2 * mt * t * cy + t * t * y2 };
+    }
+    function getEdgeGeom(edge) {
+      const a = graphNodes.find((n) => n.id === edge.from);
+      const b = graphNodes.find((n) => n.id === edge.to);
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || 1;
+      const cx = (a.x + b.x) / 2 + (-dy / dist) * edge.curve;
+      const cy = (a.y + b.y) / 2 + (dx / dist) * edge.curve;
+      const sa = Math.atan2(cy - a.y, cx - a.x), ea = Math.atan2(cy - b.y, cx - b.x);
+      return { sx: a.x + Math.cos(sa) * (a.r + 3), sy: a.y + Math.sin(sa) * (a.r + 3), cx, cy, ex: b.x + Math.cos(ea) * (b.r + 6), ey: b.y + Math.sin(ea) * (b.r + 6) };
+    }
+    function updateGraphInspector(node) {
+      if (!node) return;
+      document.getElementById('gni-role').textContent = node.role;
+      document.getElementById('gni-id').textContent = node.id === 'geniffy' ? state.space : node.id;
+      document.getElementById('gni-title').textContent = node.label;
+      document.getElementById('gni-desc').textContent = node.desc;
+    }
+    function renderNeuralGraph() {
+      const svg = document.getElementById('neural-graph-svg');
+      if (!svg) return;
+      const focusId = hoveredNodeId || null;
+      const connected = new Set();
+      if (focusId) {
+        connected.add(focusId);
+        graphEdges.forEach((e) => { if (e.from === focusId) connected.add(e.to); if (e.to === focusId) connected.add(e.from); });
+      }
+      let defs = '<defs>';
+      Object.entries(graphEdgeStyles).forEach(([type, st]) => {
+        defs += `<marker id="arrow-${type}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="${st.color}" /></marker>`;
+      });
+      defs += '<filter id="node-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+
+      let edgesHtml = '<g>';
+      graphEdges.forEach((edge) => {
+        const st = graphEdgeStyles[edge.type];
+        const g = getEdgeGeom(edge);
+        const show = (!activeEdgeFilter || edge.type === activeEdgeFilter) && (!focusId || edge.from === focusId || edge.to === focusId);
+        edgesHtml += `<path d="M ${g.sx.toFixed(1)} ${g.sy.toFixed(1)} Q ${g.cx.toFixed(1)} ${g.cy.toFixed(1)} ${g.ex.toFixed(1)} ${g.ey.toFixed(1)}" fill="none" stroke="${st.color}" stroke-width="${focusId && show ? st.width + 0.8 : st.width}" stroke-dasharray="${st.dash}" stroke-opacity="${show ? 0.9 : 0.14}" marker-end="url(#arrow-${edge.type})" />`;
+      });
+      edgesHtml += '</g>';
+
+      let nodesHtml = '<g>';
+      graphNodes.forEach((n) => {
+        const isSelected = n.id === selectedNodeId;
+        const opacity = focusId && !connected.has(n.id) ? 0.28 : 1;
+        nodesHtml += `
+          <g class="graph-node-group cursor-grab active:cursor-grabbing" data-node-id="${n.id}" style="opacity:${opacity}; transition: opacity 180ms ease;">
+            ${isSelected ? `<circle cx="${n.x}" cy="${n.y}" r="${n.r + 7}" fill="none" stroke="${n.stroke}" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="4 3" />` : ''}
+            <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.fill}" stroke="${n.stroke}" stroke-width="${isSelected ? 3 : 2}" filter="url(#node-glow)" />
+            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="#f4f5ee" font-family="JetBrains Mono, monospace" font-size="${n.r > 28 ? 13 : 10}" font-weight="700" pointer-events="none">${esc(n.short)}</text>
+            <rect x="${n.x - 62}" y="${n.y + n.r + 6}" width="124" height="17" rx="8" fill="#0d1914" fill-opacity="0.9" stroke="${n.stroke}" stroke-opacity="0.35" stroke-width="1" />
+            <text x="${n.x}" y="${n.y + n.r + 17.5}" text-anchor="middle" fill="#f4f5ee" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" pointer-events="none">${esc(shortText(n.label, 20))}</text>
+          </g>`;
+      });
+      nodesHtml += '</g>';
+      svg.innerHTML = defs + edgesHtml + nodesHtml;
+    }
+
+    function animatePulses() {
+      const canvas = document.getElementById('neural-pulse-canvas');
+      const stage = document.getElementById('neural-graph-stage');
+      if (canvas && stage && !prefersReducedMotion) {
+        const rect = stage.getBoundingClientRect();
+        if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+          canvas.width = Math.round(rect.width);
+          canvas.height = Math.round(rect.height);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const scale = Math.min(canvas.width / 820, canvas.height / 430);
+        const ox = (canvas.width - 820 * scale) / 2;
+        const oy = (canvas.height - 430 * scale) / 2;
+        const boosted = Date.now() < pulseBoostUntil;
+
+        pulses.forEach((p) => {
+          const edge = graphEdges[p.edgeIdx];
+          if (activeEdgeFilter && edge.type !== activeEdgeFilter) return;
+          p.t = (p.t + (boosted ? p.speed * 3.4 : p.speed)) % 1;
+          const g = getEdgeGeom(edge);
+          const pt = quadPoint(g.sx, g.sy, g.cx, g.cy, g.ex, g.ey, p.t);
+          const col = boosted ? '#d3e669' : graphEdgeStyles[edge.type].color;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ox + pt.x * scale, oy + pt.y * scale, boosted ? 5 : 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = boosted ? 16 : 9;
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+      requestAnimationFrame(animatePulses);
+    }
+
+    const graphSvg = document.getElementById('neural-graph-svg');
+    function clientToSvg(evt) {
+      const pt = graphSvg.createSVGPoint();
+      pt.x = evt.clientX; pt.y = evt.clientY;
+      return pt.matrixTransform(graphSvg.getScreenCTM().inverse());
+    }
+    graphSvg.addEventListener('pointerdown', (e) => {
+      const grp = e.target.closest('.graph-node-group');
+      if (!grp) return;
+      selectedNodeId = grp.dataset.nodeId;
+      draggingNode = graphNodes.find((n) => n.id === selectedNodeId);
+      updateGraphInspector(draggingNode);
+      graphSvg.setPointerCapture(e.pointerId);
+      renderNeuralGraph();
+    });
+    graphSvg.addEventListener('pointermove', (e) => {
+      if (draggingNode) {
+        const p = clientToSvg(e);
+        draggingNode.x = Math.max(60, Math.min(760, p.x));
+        draggingNode.y = Math.max(42, Math.min(378, p.y));
+        renderNeuralGraph();
+        return;
+      }
+      const grp = e.target.closest('.graph-node-group');
+      const next = grp ? grp.dataset.nodeId : null;
+      if (next !== hoveredNodeId) { hoveredNodeId = next; renderNeuralGraph(); }
+    });
+    graphSvg.addEventListener('pointerup', () => { draggingNode = null; });
+    graphSvg.addEventListener('pointerleave', () => { draggingNode = null; if (hoveredNodeId) { hoveredNodeId = null; renderNeuralGraph(); } });
+
+    function updateLegendUI() {
+      document.querySelectorAll('.graph-legend-btn').forEach((btn) => {
+        const active = activeEdgeFilter === btn.dataset.edgeType;
+        btn.className = active
+          ? 'graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-forest border border-lime text-white text-left transition'
+          : 'graph-legend-btn w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-transparent text-cream/85 text-left transition';
+      });
+    }
+    document.querySelectorAll('.graph-legend-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeEdgeFilter = activeEdgeFilter === btn.dataset.edgeType ? null : btn.dataset.edgeType;
+        updateLegendUI();
+        renderNeuralGraph();
+      });
+    });
+    document.getElementById('graph-filter-clear').addEventListener('click', () => {
+      activeEdgeFilter = null; updateLegendUI(); renderNeuralGraph();
+    });
+    document.getElementById('reset-graph-btn').addEventListener('click', () => {
+      graphNodes = defaultGraphNodes.map((n) => ({ ...n }));
+      activeEdgeFilter = null; selectedNodeId = 'geniffy';
+      updateLegendUI(); syncGraphWithLiveState();
+      showToast('Graph layout reset');
+    });
+
+    function syncGraphWithLiveState() {
+      const live = state.live;
+      if (!live) return;
+      const deadEnds = live.dead_ends || [];
+      const handoffs = live.handoffs || [];
+      const comp = live.compression || {};
+      const hub = graphNodes.find((n) => n.id === 'geniffy');
+      if (hub) {
+        hub.label = `Geniffy · ${state.space}`;
+        hub.desc = `${deadEnds.length} dead-end(s), ${handoffs.length} handoff(s), ${live.pending_count || 0} pending sync.`;
+      }
+      const br = graphNodes.find((n) => n.id === 'briefing');
+      if (br) {
+        br.label = comp.briefing_bytes ? `Briefing (${comp.briefing_bytes} B)` : 'Live Briefing';
+        br.desc = live.briefing ? shortText(live.briefing.replace(/\s+/g, ' '), 150) : 'Briefing is currently empty.';
+      }
+      const ho = graphNodes.find((n) => n.id === 'handoff');
+      if (ho && handoffs[0]) {
+        ho.label = `HANDOFF #${handoffs[0].id}`;
+        ho.desc = shortText(handoffs[0].text, 150);
+      }
+      if (deadEnds[0]) {
+        const d1 = graphNodes.find((n) => n.id === 'de_1');
+        d1.label = `Dead-End #${deadEnds[0].id}`; d1.desc = shortText(deadEnds[0].text, 150);
+      }
+      if (deadEnds[1]) {
+        const d2 = graphNodes.find((n) => n.id === 'de_2');
+        d2.label = `Dead-End #${deadEnds[1].id}`; d2.desc = shortText(deadEnds[1].text, 150);
+      }
+      updateGraphInspector(graphNodes.find((n) => n.id === selectedNodeId) || graphNodes[0]);
+      renderNeuralGraph();
+    }
+
+    // ---------- LIVE HANDOFF SYNC (/api/handoff) ----------
+    async function triggerLiveHandoff() {
+      if (state.syncing) return;
+      state.syncing = true;
+      pulseBoostUntil = Date.now() + 2000;
+      const btns = ['trigger-baton-btn', 'toggle-baton-status-btn', 'hud-sync-btn', 'hero-pass-baton-btn'];
+      btns.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = true; });
+      document.getElementById('graph-live-status').textContent = 'SYNCING GENIFFY...';
+
+      try {
+        const r = await apiCall('/api/handoff', {});
+        selectedNodeId = 'agent_b';
+        showToast(`Synced ${r.synced} source(s) in ${r.elapsed_seconds}s — Baton Ready`);
+        await loadState();
+      } catch (e) {
+        showToast(`Sync failed: ${e.message}`);
+      } finally {
+        state.syncing = false;
+        btns.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = false; });
+      }
+    }
+    ['trigger-baton-btn', 'toggle-baton-status-btn', 'hud-sync-btn', 'hero-pass-baton-btn'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', triggerLiveHandoff);
+    });
+
+    // ---------- PROTOCOL CODE CARD ----------
+    function rebuildScenarios() {
+      const next = {};
+      const handoffs = (state.live && state.live.handoffs) ? state.live.handoffs : [];
+      handoffs.slice(0, 3).forEach((h, idx) => {
+        next[`live_${h.id || idx}`] = {
+          tabLabel: `Live #${h.id || idx + 1}`,
+          filename: `HANDOFF | memory:${h.id || idx + 1} · ${state.space}`,
+          meta: `LIVE GENIFFY · ${fmtTime(h.learned_at || h.said_at)}`,
+          code: h.text || '',
+          badge: 'LIVE GENIFFY',
+        };
+      });
+      Object.assign(next, FALLBACK_SCENARIOS);
+      state.scenarios = next;
+      const keys = Object.keys(next);
+      if (!state.activeScenarioKey || !next[state.activeScenarioKey]) state.activeScenarioKey = keys[0];
+
+      document.getElementById('scenario-tabs').innerHTML = keys.map((k) => {
+        const active = k === state.activeScenarioKey;
+        return `<button type="button" data-scenario="${esc(k)}" class="scenario-tab tactile-btn px-3.5 py-1.5 rounded-md font-mono text-xs ${active ? 'bg-lime text-obsidian font-semibold' : 'bg-obsidian/60 text-cream/80 border border-white/15 hover:border-lime/50'}">${esc(next[k].tabLabel)}</button>`;
+      }).join('');
+      renderScenario(state.activeScenarioKey);
+    }
+
+    function renderScenario(key) {
+      state.activeScenarioKey = key;
+      const sc = state.scenarios[key];
+      if (!sc) return;
+      document.getElementById('code-card-filename').textContent = sc.filename;
+      document.getElementById('code-card-meta').textContent = sc.meta;
+      document.getElementById('handoff-code-pre').textContent = sc.code;
+      document.getElementById('pickup-verify-bar').classList.add('hidden');
+      document.querySelectorAll('.scenario-tab').forEach((btn) => {
+        const active = btn.dataset.scenario === key;
+        btn.className = active
+          ? 'scenario-tab tactile-btn px-3.5 py-1.5 rounded-md font-mono text-xs bg-lime text-obsidian font-semibold'
+          : 'scenario-tab tactile-btn px-3.5 py-1.5 rounded-md font-mono text-xs bg-obsidian/60 text-cream/80 border border-white/15 hover:border-lime/50';
+      });
+    }
+    document.getElementById('scenario-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.scenario-tab');
+      if (btn) renderScenario(btn.dataset.scenario);
+    });
+    document.getElementById('copy-handoff-btn').addEventListener('click', () => {
+      const sc = state.scenarios[state.activeScenarioKey];
+      if (sc && navigator.clipboard) navigator.clipboard.writeText(sc.code).then(() => showToast('Handoff packet copied'));
+    });
+    document.getElementById('simulate-pickup-btn').addEventListener('click', async () => {
+      await triggerLiveHandoff();
+      const bar = document.getElementById('pickup-verify-bar');
+      document.getElementById('pickup-verify-text').textContent = `✓ Verified & synced ${state.space} — zero pending sources.`;
+      bar.classList.remove('hidden');
+    });
+
+    // ---------- CHART.JS ----------
+    let benchmarkChart = null;
+    function initChart() {
+      const ctx = document.getElementById('benchmarkChart').getContext('2d');
+      benchmarkChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#13261d', font: { family: 'JetBrains Mono', size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#465a4f', font: { family: 'JetBrains Mono', size: 11 } }, grid: { color: 'rgba(24,57,43,0.06)' } },
+            y: { beginAtZero: true, ticks: { color: '#465a4f', font: { family: 'JetBrains Mono', size: 11 } }, grid: { color: 'rgba(24,57,43,0.08)' } },
+          },
+        },
+      });
+    }
+    function updateChart() {
+      if (!benchmarkChart) return;
+      const runs = (state.live && state.live.metrics && state.live.metrics.runs) ? state.live.metrics.runs : [];
+      const sub = document.getElementById('chart-subtitle');
+      if (!runs.length) {
+        sub.textContent = 'No pytest runs recorded yet';
+        benchmarkChart.data.labels = ['Run 1'];
+        benchmarkChart.data.datasets = [{ label: 'Waiting for pytest', data: [0], backgroundColor: 'rgba(24,57,43,0.2)', borderRadius: 6 }];
+        benchmarkChart.update();
+        return;
+      }
+      sub.textContent = `Live from .relay_metrics.json (${runs.length} runs)`;
+      const recent = runs.slice(-10);
+      const offset = runs.length - recent.length;
+      benchmarkChart.data.labels = recent.map((_, i) => `Run #${offset + i + 1}`);
+      if (state.activeChartMetric === 'wallclock') {
+        benchmarkChart.data.datasets = [{ label: 'Wall-Clock (s)', data: recent.map((r) => Number(r.elapsed_seconds || 0)), backgroundColor: '#18392b', borderColor: '#d3e669', borderWidth: 2, borderRadius: 6 }];
+      } else {
+        benchmarkChart.data.datasets = [
+          { label: 'Passed', data: recent.map((r) => Number(r.passed || 0)), backgroundColor: '#22a559', borderRadius: 6 },
+          { label: 'Failed', data: recent.map((r) => Number(r.failed || 0)), backgroundColor: '#e64e36', borderRadius: 6 },
+        ];
+      }
+      benchmarkChart.update();
+    }
+    document.querySelectorAll('.chart-metric-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeChartMetric = btn.dataset.metric;
+        document.querySelectorAll('.chart-metric-btn').forEach((b) => {
+          const active = b.dataset.metric === state.activeChartMetric;
+          b.className = active ? 'chart-metric-btn px-3 py-1 rounded bg-forest text-lime font-semibold' : 'chart-metric-btn px-3 py-1 rounded text-inkMuted hover:text-forest';
+        });
+        updateChart();
+      });
+    });
+
+    // ---------- ASK MEMORY (LIVE /api/ask) ----------
+    async function runMemoryQuery(q) {
+      const clean = (q || '').trim();
+      const out = document.getElementById('ask-memory-output');
+      const btn = document.getElementById('ask-memory-btn');
+      if (!clean) return;
+      btn.disabled = true; btn.textContent = '…';
+      out.innerHTML = `<div class="text-lime text-[10px] uppercase tracking-wider animate-pulse">Querying ${esc(state.space)}...</div>`;
+      try {
+        const res = await apiCall('/api/ask', { question: clean });
+        out.innerHTML = `
+          <div class="text-lime text-[10px] uppercase tracking-wider">Geniffy Answer</div>
+          <p class="leading-relaxed whitespace-pre-wrap text-cream/90">${esc(res.answer || '(No matching memory)')}</p>
+        `;
+      } catch (e) {
+        out.innerHTML = `<div class="text-coral text-xs">Error: ${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Ask';
+      }
+    }
+    document.getElementById('ask-memory-form').addEventListener('submit', (e) => {
+      e.preventDefault(); runMemoryQuery(document.getElementById('ask-memory-input').value);
+    });
+    document.querySelectorAll('.memory-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.getElementById('ask-memory-input').value = chip.dataset.query;
+        runMemoryQuery(chip.dataset.query);
+      });
+    });
+
+    // ---------- DEAD-ENDS CRUD (LIVE GENIFFY) ----------
+    function renderDeadEnds() {
+      const container = document.getElementById('deadends-list');
+      const all = (state.live && state.live.dead_ends) ? state.live.dead_ends : [];
+      const f = state.deadFilter.toLowerCase();
+      const filtered = f ? all.filter((d) => (d.text || '').toLowerCase().includes(f) || String(d.id || '').includes(f)) : all;
+
+      document.getElementById('kpi-deadend-count').textContent = String(all.length);
+      document.getElementById('hud-deadend-pill').textContent = `${all.length} DEAD-ENDS`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="p-4 rounded-lg bg-cream border border-dashed border-forest/15 font-mono text-xs text-inkMuted text-center">${all.length ? 'No dead-ends match your filter.' : 'No active dead-ends.'}</div>`;
+        return;
+      }
+      container.innerHTML = filtered.map((item) => {
+        const idStr = String(item.id ?? '');
+        const isEditing = state.editingDeadEndId === idStr;
+        return `
+          <div class="p-3.5 rounded-lg bg-cream/70 border border-forest/10 hover:border-forest/30 transition space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 font-mono text-[11px]">
+                  <span class="font-semibold text-forest">id ${esc(idStr)}</span>
+                  <span class="text-coral">DEAD END</span>
+                  <span class="text-inkMuted">${esc(fmtTime(item.learned_at || item.said_at))}</span>
+                </div>
+                <p class="font-mono text-xs text-ink break-words">${esc(item.text)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                <button type="button" data-action="edit" data-id="${esc(idStr)}" class="deadend-action-btn tactile-btn px-2.5 py-1 rounded bg-white border border-forest/15 hover:bg-forest hover:text-lime text-forest">${isEditing ? 'Close' : 'Correct'}</button>
+                <button type="button" data-action="forget" data-id="${esc(idStr)}" class="deadend-action-btn tactile-btn px-2.5 py-1 rounded bg-white border border-forest/15 hover:bg-coral hover:text-white hover:border-coral text-inkMuted">Forget</button>
+              </div>
+            </div>
+            ${isEditing ? `
+              <form class="deadend-correct-form flex flex-col sm:flex-row gap-2 pt-2 border-t border-forest/10" data-id="${esc(idStr)}">
+                <input type="text" class="correct-input flex-1 bg-white border border-forest/25 rounded-lg px-3 py-1.5 font-mono text-xs text-ink focus:outline-none" value="${esc(item.text)}" />
+                <button type="submit" class="tactile-btn px-3 py-1.5 rounded-lg bg-forest text-lime font-mono text-xs font-semibold uppercase">Save Changes</button>
+              </form>` : ''}
+          </div>`;
+      }).join('');
+    }
+    document.getElementById('deadend-filter-input').addEventListener('input', (e) => { state.deadFilter = e.target.value; renderDeadEnds(); });
+    document.getElementById('deadends-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.deadend-action-btn');
+      if (!btn) return;
+      const { id, action } = btn.dataset;
+      if (action === 'edit') { state.editingDeadEndId = state.editingDeadEndId === id ? null : id; renderDeadEnds(); return; }
+      if (action === 'forget') {
+        btn.disabled = true; btn.textContent = '…';
+        try { await apiCall('/api/forget-memory', { memory_id: id }); showToast(`Deleted memory ${id}`); await loadState(); }
+        catch (err) { showToast(`Delete failed: ${err.message}`); btn.disabled = false; btn.textContent = 'Forget'; }
+      }
+    });
+    document.getElementById('deadends-list').addEventListener('submit', async (e) => {
+      const form = e.target.closest('.deadend-correct-form');
+      if (!form) return;
+      e.preventDefault();
+      const id = form.dataset.id;
+      const updated = (form.querySelector('.correct-input').value || '').trim();
+      if (!updated) return;
+      try { await apiCall('/api/correct', { memory_id: id, updated_text: updated }); state.editingDeadEndId = null; showToast(`Updated memory ${id}`); await loadState(); }
+      catch (err) { showToast(`Correction failed: ${err.message}`); }
+    });
+    document.getElementById('add-deadend-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('new-deadend-input');
+      const btn = document.getElementById('add-deadend-btn');
+      const val = input.value.trim();
+      if (!val) return;
+      btn.disabled = true; btn.textContent = '…';
+      try { await apiCall('/api/dead-end', { note: val }); input.value = ''; showToast('Logged dead-end — click Sync to index'); await loadState(); }
+      catch (err) { showToast(`Log failed: ${err.message}`); }
+      finally { btn.disabled = false; btn.textContent = '+ Log'; }
+    });
+
+    // ---------- MODULE INSPECTOR ----------
+    const inspectorModal = document.getElementById('inspector-modal');
+    function openInspector(badge, title, desc, code) {
+      document.getElementById('inspector-badge').textContent = badge;
+      document.getElementById('inspector-title').textContent = title;
+      document.getElementById('inspector-desc').textContent = desc;
+      document.getElementById('inspector-code').textContent = code;
+      inspectorModal.classList.remove('hidden');
+    }
+    function renderModuleCards() {
+      const live = state.live;
+      if (!live) return;
+      const comp = live.compression || {};
+      const deadEnds = live.dead_ends || [];
+      const handoffs = live.handoffs || [];
+      document.getElementById('mod-briefing-pill').textContent = comp.ratio ? `${comp.ratio}× COMPACT` : 'LIVE';
+      const brLines = (live.briefing || 'Briefing is empty.').split('\n').filter((l) => l.trim()).slice(0, 4);
+      document.getElementById('mod-briefing-preview').innerHTML = brLines.map((l) => `<div class="truncate">${esc(l)}</div>`).join('');
+
+      document.getElementById('mod-deadend-pill').textContent = `${deadEnds.length} LOGGED`;
+      document.getElementById('mod-deadend-preview').innerHTML = deadEnds.length
+        ? deadEnds.slice(0, 2).map((d) => `<div><div class="text-coral">✕ id ${esc(d.id)}</div><div class="truncate text-cream/75">${esc(d.text)}</div></div>`).join('')
+        : '<div class="text-cream/60">No dead-ends logged yet.</div>';
+
+      document.getElementById('mod-handoff-pill').textContent = live.pending_count > 0 ? `${live.pending_count} PENDING` : 'READY';
+      document.getElementById('mod-handoff-preview').innerHTML = handoffs.length
+        ? `<div class="text-emerald">HANDOFF #${esc(handoffs[0].id)}</div><div class="text-cream/80">${esc(shortText(handoffs[0].text, 120))}</div>`
+        : `<div class="text-lime">Space ${esc(state.space)} ready</div><div class="text-cream/70">HANDOFF | DONE | NEXT | BROKEN</div>`;
+    }
+    document.querySelectorAll('.open-module-btn').forEach((el) => {
+      el.addEventListener('click', () => {
+        const mod = el.dataset.module;
+        const live = state.live || {};
+        if (mod === 'briefing') openInspector('01 / BRIEFING', `Live Briefing (${state.space})`, `Repo ${live.compression?.repo_bytes ?? 0} B → Briefing ${live.compression?.briefing_bytes ?? 0} B.`, live.briefing || 'Empty.');
+        else if (mod === 'deadend') openInspector('02 / DEAD-END LOG', `Dead-Ends (${(live.dead_ends || []).length})`, 'Captured from pytest failures and manual logs.', (live.dead_ends || []).map((d) => `[id ${d.id}] ${d.text}`).join('\n\n') || 'None.');
+        else if (mod === 'handoff') openInspector('03 / ATOMIC HANDOFF', `Handoffs (${(live.handoffs || []).length})`, `Pending queue: ${live.pending_count ?? 0}.`, (live.handoffs || []).map((h) => `[id ${h.id}] ${h.text}`).join('\n\n') || FALLBACK_SCENARIOS.schema_paise.code);
+      });
+    });
+    document.getElementById('close-inspector-btn').addEventListener('click', () => inspectorModal.classList.add('hidden'));
+    inspectorModal.addEventListener('click', (e) => { if (e.target === inspectorModal) inspectorModal.classList.add('hidden'); });
+
+    // ---------- WIPE MODAL ----------
+    const wipeModal = document.getElementById('wipe-modal');
+    const wipeInput = document.getElementById('wipe-confirm-input');
+    const executeWipeBtn = document.getElementById('execute-wipe-btn');
+    function openWipeModal() {
+      const phrase = `WIPE ${state.space}`;
+      document.getElementById('wipe-phrase-label').textContent = phrase;
+      wipeInput.placeholder = `Type ${phrase}`;
+      wipeInput.value = '';
+      executeWipeBtn.disabled = true;
+      executeWipeBtn.className = 'px-4 py-2 rounded-lg bg-coral text-white font-mono text-xs font-bold uppercase opacity-40 cursor-not-allowed';
+      wipeModal.classList.remove('hidden');
+      setTimeout(() => wipeInput.focus(), 40);
+    }
+    ['open-wipe-modal-btn', 'footer-wipe-btn'].forEach((id) => document.getElementById(id).addEventListener('click', openWipeModal));
+    ['close-wipe-btn', 'cancel-wipe-btn'].forEach((id) => document.getElementById(id).addEventListener('click', () => wipeModal.classList.add('hidden')));
+    wipeModal.addEventListener('click', (e) => { if (e.target === wipeModal) wipeModal.classList.add('hidden'); });
+    wipeInput.addEventListener('input', () => {
+      const ok = wipeInput.value.trim() === `WIPE ${state.space}`;
+      executeWipeBtn.disabled = !ok;
+      executeWipeBtn.className = ok ? 'px-4 py-2 rounded-lg bg-coral text-white font-mono text-xs font-bold uppercase cursor-pointer' : 'px-4 py-2 rounded-lg bg-coral text-white font-mono text-xs font-bold uppercase opacity-40 cursor-not-allowed';
+    });
+    executeWipeBtn.addEventListener('click', async () => {
+      if (wipeInput.value.trim() !== `WIPE ${state.space}`) return;
+      executeWipeBtn.disabled = true; executeWipeBtn.textContent = 'Wiping…';
+      try { await apiCall('/api/forget-space', {}); wipeModal.classList.add('hidden'); showToast(`Wiped ${state.space}`); await loadState(); }
+      catch (err) { showToast(`Wipe failed: ${err.message}`); executeWipeBtn.disabled = false; executeWipeBtn.textContent = 'Confirm Wipe'; }
+    });
+
+    // ---------- ⌘K COMMAND PALETTE ----------
+    const cmdModal = document.getElementById('cmd-modal');
+    const cmdInput = document.getElementById('cmd-search-input');
+    const cmdResults = document.getElementById('cmd-results');
+    const commands = [
+      { label: 'Sync Pending Sources (Pass Baton)', tag: 'LIVE', run: () => triggerLiveHandoff() },
+      { label: 'Refresh Live Geniffy State', tag: 'API', run: () => loadState(true) },
+      { label: 'Jump to Control Plane', tag: 'VIEW', run: () => document.getElementById('control-plane').scrollIntoView({ behavior: 'smooth' }) },
+      { label: 'Jump to Synaptic Graph', tag: 'VIEW', run: () => document.getElementById('graph-section').scrollIntoView({ behavior: 'smooth' }) },
+      { label: 'Inspect Live Briefing', tag: 'DATA', run: () => document.querySelector('[data-module="briefing"]').click() },
+      { label: 'Open Typed Wipe Guard', tag: 'GUARD', run: () => openWipeModal() },
+    ];
+    function renderCommands(q = '') {
+      const m = commands.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()) || c.tag.toLowerCase().includes(q.toLowerCase()));
+      cmdResults.innerHTML = m.length
+        ? m.map((c) => `<button type="button" data-idx="${commands.indexOf(c)}" class="cmd-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-forest text-left text-cream/90"><span>${esc(c.label)}</span><span class="text-[10px] px-2 py-0.5 rounded bg-lime/20 text-lime">${esc(c.tag)}</span></button>`).join('')
+        : '<div class="p-3 text-white/40 text-center">No matching commands</div>';
+    }
+    function openCmd() { cmdInput.value = ''; renderCommands(); cmdModal.classList.remove('hidden'); cmdInput.focus(); }
+    ['open-cmd-btn', 'footer-cmd-btn'].forEach((id) => document.getElementById(id).addEventListener('click', openCmd));
+    document.getElementById('close-cmd-btn').addEventListener('click', () => cmdModal.classList.add('hidden'));
+    cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) cmdModal.classList.add('hidden'); });
+    cmdInput.addEventListener('input', () => renderCommands(cmdInput.value));
+    cmdResults.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cmd-item');
+      if (!btn) return;
+      cmdModal.classList.add('hidden');
+      const cmd = commands[Number(btn.dataset.idx)];
+      if (cmd) cmd.run();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+      else if (e.key === 'Escape') { cmdModal.classList.add('hidden'); inspectorModal.classList.add('hidden'); wipeModal.classList.add('hidden'); }
+    });
+
+    // ---------- LIVE STATE LOADER ----------
+    function renderAllFromLive() {
+      const live = state.live;
+      if (!live) return;
+      if (live.space) {
+        state.space = live.space;
+        document.querySelectorAll('.space-name').forEach((el) => { el.textContent = state.space; });
+      }
+      const errBanner = document.getElementById('backend-error-banner');
+      if (live.errors && live.errors.length) {
+        errBanner.innerHTML = live.errors.map((e) => `<div>✕ ${esc(e)}</div>`).join('');
+        errBanner.classList.remove('hidden');
+      } else {
+        errBanner.classList.add('hidden');
+      }
+
+      const pending = Number(live.pending_count || 0);
+      const hudLabel = document.getElementById('hud-sync-label');
+      const hudDot = document.getElementById('hud-sync-dot');
+      const cpText = document.getElementById('baton-status-text');
+      const cpDot = document.getElementById('baton-status-dot');
+      const graphStatus = document.getElementById('graph-live-status');
+      if (pending > 0) {
+        hudLabel.textContent = `Sync (${pending})`;
+        hudDot.className = 'w-1.5 h-1.5 rounded-full bg-coral animate-pulse';
+        cpText.textContent = `Pending Sync (${pending})`;
+        cpDot.className = 'w-2 h-2 rounded-full bg-coral animate-pulse';
+        graphStatus.textContent = `PENDING (${pending}) · ${state.space}`;
+      } else {
+        hudLabel.textContent = 'Baton Ready';
+        hudDot.className = 'w-1.5 h-1.5 rounded-full bg-lime';
+        cpText.textContent = 'Baton Ready';
+        cpDot.className = 'w-2 h-2 rounded-full bg-lime';
+        graphStatus.textContent = `BATON READY · ${state.space}`;
+      }
+
+      const m = live.metrics || {};
+      const last = m.last, base = m.baseline, comp = live.compression || {};
+      if (last) {
+        const total = Number(last.passed || 0) + Number(last.failed || 0);
+        const pct = total ? ((last.passed / total) * 100).toFixed(1) : '0.0';
+        document.getElementById('kpi-test-runs').textContent = `${last.passed} / ${total}`;
+        document.getElementById('kpi-pass-rate').textContent = `${pct}% pass rate`;
+        document.getElementById('kpi-wallclock').textContent = `${last.elapsed_seconds}s`;
+        document.getElementById('kpi-compression').textContent = `Base ${base ? base.elapsed_seconds + 's' : '—'}${comp.ratio ? ' · ' + comp.ratio + '×' : ''}`;
+      } else {
+        document.getElementById('kpi-test-runs').textContent = '0 / 0';
+        document.getElementById('kpi-pass-rate').textContent = 'Run pytest';
+        document.getElementById('kpi-wallclock').textContent = comp.ratio ? `${comp.ratio}×` : '—';
+        document.getElementById('kpi-compression').textContent = comp.briefing_bytes ? `${comp.repo_bytes} B → ${comp.briefing_bytes} B` : 'No timing data';
+      }
+      document.getElementById('kpi-failed-cycles').textContent = String(m.failed_cycles ?? 0);
+      document.getElementById('kpi-total-runs').textContent = `of ${m.total_runs ?? 0} runs`;
+      document.getElementById('kpi-deadend-sub').textContent = `Live in ${state.space}`;
+
+      document.getElementById('live-briefing-pre').textContent = live.briefing || 'Briefing is empty.';
+      document.getElementById('briefing-bytes-badge').textContent = `${comp.briefing_bytes ?? 0} B${comp.ratio ? ` · ${comp.ratio}×` : ''}`;
+
+      renderModuleCards();
+      rebuildScenarios();
+      updateChart();
+      renderDeadEnds();
+      syncGraphWithLiveState();
+      updateStageCopy(false);
+    }
+
+    async function loadState(notify = false) {
+      try {
+        state.live = await apiCall('/api/state');
+        renderAllFromLive();
+        if (notify) showToast(`Refreshed ${state.space}`);
+      } catch (e) {
+        const errBanner = document.getElementById('backend-error-banner');
+        errBanner.innerHTML = `<div>✕ Failed to reach /api/state: ${esc(e.message)}</div>`;
+        errBanner.classList.remove('hidden');
+      }
+    }
+    document.getElementById('refresh-state-btn').addEventListener('click', () => loadState(true));
+
+    // ---------- BOOT ----------
+    renderNeuralGraph();
+    requestAnimationFrame(animatePulses);
+    initChart();
+    rebuildScenarios();
+    loadState();
+    setInterval(() => loadState(false), 15000);
+  </script>
+</body>
+</html>

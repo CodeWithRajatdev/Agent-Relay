@@ -41,7 +41,7 @@
 
 | Deliverable | Link / Location |
 | --- | --- |
-| **Video (3 minutes)** | `<add-3-min-demo-video-link>` |
+| **Video (2 minutes)** | [Watch demo on YouTube](https://youtu.be/pkiyME8U1_Y) |
 | **Live App (Local)** | Neo-Brutalist FastAPI Control Plane (`http://127.0.0.1:8000`) |
 | **Slides (PDF)** | [docs/slides.pdf](docs/slides.pdf) · Editable: [docs/slides.pptx](docs/slides.pptx) |
 | **Problem Statement** | **PS-05 · Shared Memory for Coding Agents** ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
@@ -260,8 +260,8 @@ python relay.py reset
 - [x] Agents share one project space (`team_relay`), and a fresh agent continues the work without re-explaining
 - [x] The README explains where and how Geniffy is used, with links to the files
 - [x] Only test or consented data is stored, and project memory is isolated in `team_relay`
-- [ ] The demo shows save, return, retrieve and continue
-- [ ] The 3-minute video and the slides (PDF) are linked
+- [x] The demo shows save, return, retrieve and continue
+- [x] The 3-minute video and the slides (PDF) are linked
 - [ ] The developer feedback form is submitted
 
 ---
